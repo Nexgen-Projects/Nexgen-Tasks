@@ -38,6 +38,7 @@ model Usuario {
   weeklyTasks  WeeklyTask[]
   backlogGoals BacklogGoal[]
   streakHistory StreakHistory[]
+  achievements UserAchievement[]
   notificationSettings NotificationSettings?
   notificationDeliveries NotificationDelivery[]
 
@@ -52,10 +53,13 @@ model Tarefa {
   prioridade    String    @default("Normal")
   estado_tarefa String    @default("Pendente")
   ordem         Int       @default(0)
+  // Momento (UTC) em que a tarefa foi concluída; null se pendente ou concluída antes desta coluna existir
+  data_conclusao DateTime? @map("data_conclusao")
   id_usuario    Int
   usuario       Usuario   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
   weeklyTaskSync WeeklyTaskTodoSync?
 
+  @@index([id_usuario, data_conclusao])
   @@map("tarefa")
 }
 
@@ -144,6 +148,19 @@ model StreakHistory {
   @@unique([userId, activityDate])
   @@index([userId, activityDate])
   @@map("streak_history")
+}
+
+model UserAchievement {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     Int      @map("id_usuario")
+  // Código da conquista definido em src/lib/achievements-catalog.ts
+  code       String
+  unlockedAt DateTime @default(now()) @map("unlocked_at")
+  user       Usuario  @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@index([userId, unlockedAt])
+  @@map("user_achievement")
 }
 
 // ========== TABELAS NOVAS (NextAuth) ==========

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import { applyTaskCompletionReward } from "@/lib/gamification";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
@@ -76,6 +77,7 @@ export async function PUT(req: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = {};
   if (completed !== undefined) data.estado_tarefa = completed ? "Finalizada" : "Pendente";
+  if (completed === false) data.data_conclusao = null;
   if (title !== undefined) data.titulo = title;
   if (description !== undefined) data.descricao = description;
   if (priority !== undefined) data.prioridade = priority;
@@ -88,6 +90,11 @@ export async function PUT(req: Request) {
       })
     : null;
 
+  // Registra o momento da conclusão só na transição Pendente -> Finalizada
+  if (completed === true && existingTask && existingTask.estado_tarefa !== "Finalizada") {
+    data.data_conclusao = new Date();
+  }
+
   const result = await prisma.tarefa.updateMany({
     where: { id_tarefa: Number(id), id_usuario },
     data,
@@ -95,11 +102,15 @@ export async function PUT(req: Request) {
 
   if (result.count === 0) return NextResponse.json({ error: "Tarefa nÃ£o encontrada" }, { status: 404 });
 
-  const gamification = completed === true && existingTask?.estado_tarefa !== "Finalizada"
+  const justCompleted = completed === true && existingTask?.estado_tarefa !== "Finalizada";
+  const gamification = justCompleted
     ? await applyTaskCompletionReward(id_usuario)
     : null;
+  const unlockedAchievements = justCompleted
+    ? await syncAchievements(id_usuario).catch(() => [])
+    : [];
 
-  return NextResponse.json({ success: true, gamification });
+  return NextResponse.json({ success: true, gamification, unlockedAchievements });
 }
 
 export async function DELETE(req: Request) {

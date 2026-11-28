@@ -225,7 +225,7 @@ async function handleTaskDeadlines(now: Date) {
       referenceKey: `${deadlineKey}:${task.id_tarefa}`,
       title: "Prazo chegando",
       body: `${task.titulo} vence em breve.`,
-      url: "/dashboard",
+      url: "/tasks",
     });
 
     if (didSend) sent += 1;

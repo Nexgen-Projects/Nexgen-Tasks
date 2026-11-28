@@ -11,6 +11,7 @@ import {
   LogOut,
   HelpCircle,
   Info,
+  LayoutDashboard,
   ListTodo,
   CalendarDays,
   BookOpenCheck,
@@ -35,7 +36,8 @@ interface NavItem {
 }
 
 const workspaceNavItems: NavItem[] = [
-  { label: "Tarefas", href: "/dashboard", icon: ListTodo },
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Tarefas", href: "/tasks", icon: ListTodo },
   { label: "Agenda", href: "/agenda", icon: CalendarDays },
   { label: "Backlog", href: "/backlog", icon: BookOpenCheck },
 ];

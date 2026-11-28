@@ -149,7 +149,7 @@ export default function RootLayout({
                   name: "Como criar uma tarefa no Nexgen Tasks?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Clique no botão \"+\" no canto inferior direito do dashboard e preencha título, descrição, prioridade e data de prazo.",
+                    text: "Clique no botão \"+\" no canto inferior direito da página de Tarefas e preencha título, descrição, prioridade e data de prazo.",
                   },
                 },
                 {
@@ -165,7 +165,7 @@ export default function RootLayout({
                   name: "Como organizar tarefas por prioridade?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Use o botão 'Filtrar' no dashboard e selecione 'Prioridade'. Você também pode arrastar tarefas para reordená-las manualmente.",
+                    text: "Use o botão 'Filtrar' na página de Tarefas e selecione 'Prioridade'. Você também pode arrastar tarefas para reordená-las manualmente.",
                   },
                 },
               ],
