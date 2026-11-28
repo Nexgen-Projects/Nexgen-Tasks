@@ -33,7 +33,7 @@ const faqCategories: FaqCategory[] = [
         id: "agenda-sync",
         question: "Posso vincular blocos da agenda às tarefas?",
         answer:
-          "Sim. Ao criar ou editar um bloco, você pode ativar a opção de exibir na lista de tarefas. Assim, cada ocorrência do bloco aparece no dashboard e pode ser concluída como uma tarefa normal.",
+          "Sim. Ao criar ou editar um bloco, você pode ativar a opção de exibir na lista de tarefas. Assim, cada ocorrência do bloco aparece na página de Tarefas e pode ser concluída como uma tarefa normal.",
       },
     ],
   },
@@ -83,7 +83,7 @@ const faqCategories: FaqCategory[] = [
       {
         id: "create-task",
         question: "Como criar uma tarefa?",
-        answer: 'Clique no botão "+" no canto inferior direito do dashboard e preencha os campos do formulário.',
+        answer: 'Clique no botão "+" no canto inferior direito da página de Tarefas e preencha os campos do formulário.',
       },
       {
         id: "complete-task",
@@ -103,7 +103,7 @@ const faqCategories: FaqCategory[] = [
       {
         id: "search-task",
         question: "Como buscar tarefas?",
-        answer: "Use a barra de busca no topo do dashboard para filtrar por título ou descrição.",
+        answer: "Use a barra de busca no topo da página de Tarefas para filtrar por título ou descrição.",
       },
       {
         id: "delete-completed",
