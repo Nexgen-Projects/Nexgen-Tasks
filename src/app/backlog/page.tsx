@@ -34,6 +34,8 @@ import BacklogGoalModal from "@/components/BacklogGoalModal";
 import ConfirmModal from "@/components/ConfirmModal";
 import NexgenLogo from "@/components/NexgenLogo";
 import Sidebar from "@/components/Sidebar";
+import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import type { UnlockedAchievement } from "@/lib/achievements-catalog";
 import {
   BACKLOG_STATUSES,
   getBacklogCategoryLabel,
@@ -306,7 +308,10 @@ export default function BacklogPage() {
       },
     );
 
-    const result = (await response.json()) as { error?: string };
+    const result = (await response.json()) as {
+      error?: string;
+      unlockedAchievements?: UnlockedAchievement[];
+    };
 
     if (!response.ok) {
       toast.error(result.error ?? "Nao foi possivel salvar o objetivo.");
@@ -317,6 +322,7 @@ export default function BacklogPage() {
     setEditingGoal(null);
     await fetchBacklogGoals();
     toast.success(editingGoal ? "Objetivo atualizado!" : "Objetivo criado!");
+    notifyUnlockedAchievements(result.unlockedAchievements);
   }
 
   function handleDragStart(event: DragStartEvent) {
@@ -370,6 +376,11 @@ export default function BacklogPage() {
       toast.error("Nao foi possivel mover o objetivo.");
       return;
     }
+
+    const updated = (await response.json().catch(() => null)) as {
+      unlockedAchievements?: UnlockedAchievement[];
+    } | null;
+    notifyUnlockedAchievements(updated?.unlockedAchievements);
 
     await fetchBacklogGoals();
     router.refresh();

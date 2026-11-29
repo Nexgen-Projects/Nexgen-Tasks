@@ -1,12 +1,17 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
-import { applyTaskCompletionReward } from "@/lib/gamification";
+import {
+  buildGamificationStats,
+  applyTaskCompletionReward,
+} from "@/lib/gamification";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 
 export async function GET() {
   const id_usuario = await getUsuarioId();
-  if (!id_usuario) return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+  if (!id_usuario) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
 
   const tarefas = await prisma.tarefa.findMany({
     where: { id_usuario },
@@ -21,7 +26,7 @@ export async function GET() {
     priority: t.prioridade,
     dueDate: t.data_prazo ? t.data_prazo.toISOString().split("T")[0] : null,
     order: t.ordem,
-    createdAt: "",
+    createdAt: t.createdAt ? t.createdAt.toISOString() : "",
   }));
 
   return NextResponse.json(todos);
@@ -29,15 +34,23 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const id_usuario = await getUsuarioId();
-  if (!id_usuario) return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+  if (!id_usuario) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
 
   const { title, description, priority, dueDate } = await req.json();
 
   if (!title?.trim()) {
-    return NextResponse.json({ error: "TÃ­tulo Ã© obrigatÃ³rio" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Título é obrigatório" },
+      { status: 400 },
+    );
   }
 
-  const maxOrdem = await prisma.tarefa.aggregate({ where: { id_usuario }, _max: { ordem: true } });
+  const maxOrdem = await prisma.tarefa.aggregate({
+    where: { id_usuario },
+    _max: { ordem: true },
+  });
   const nextOrdem = (maxOrdem._max.ordem ?? -1) + 1;
 
   const tarefa = await prisma.tarefa.create({
@@ -52,6 +65,10 @@ export async function POST(req: Request) {
     },
   });
 
+  const unlockedAchievements = await syncAchievements(id_usuario).catch(
+    () => [],
+  );
+
   return NextResponse.json(
     {
       id: String(tarefa.id_tarefa),
@@ -61,37 +78,51 @@ export async function POST(req: Request) {
       priority: tarefa.prioridade,
       dueDate: tarefa.data_prazo?.toISOString() ?? null,
       order: tarefa.ordem,
+      unlockedAchievements,
     },
-    { status: 201 }
+    { status: 201 },
   );
 }
 
 export async function PUT(req: Request) {
   const id_usuario = await getUsuarioId();
-  if (!id_usuario) return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+  if (!id_usuario) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
 
-  const { id, completed, title, description, priority, dueDate } = await req.json();
+  const { id, completed, title, description, priority, dueDate } =
+    await req.json();
 
-  if (!id) return NextResponse.json({ error: "ID Ã© obrigatÃ³rio" }, { status: 400 });
+  if (!id) {
+    return NextResponse.json({ error: "ID é obrigatório" }, { status: 400 });
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = {};
-  if (completed !== undefined) data.estado_tarefa = completed ? "Finalizada" : "Pendente";
+  if (completed !== undefined) {
+    data.estado_tarefa = completed ? "Finalizada" : "Pendente";
+  }
   if (completed === false) data.data_conclusao = null;
   if (title !== undefined) data.titulo = title;
   if (description !== undefined) data.descricao = description;
   if (priority !== undefined) data.prioridade = priority;
   if (dueDate !== undefined) data.data_prazo = dueDate ? new Date(dueDate) : null;
 
-  const existingTask = completed === true
-    ? await prisma.tarefa.findFirst({
-        where: { id_tarefa: Number(id), id_usuario },
-        select: { estado_tarefa: true },
-      })
-    : null;
+  const existingTask =
+    completed === true
+      ? await prisma.tarefa.findFirst({
+          where: { id_tarefa: Number(id), id_usuario },
+          select: { estado_tarefa: true },
+        })
+      : null;
 
   // Registra o momento da conclusão só na transição Pendente -> Finalizada
-  if (completed === true && existingTask && existingTask.estado_tarefa !== "Finalizada") {
+  const justCompleted =
+    completed === true &&
+    Boolean(existingTask) &&
+    existingTask?.estado_tarefa !== "Finalizada";
+
+  if (justCompleted) {
     data.data_conclusao = new Date();
   }
 
@@ -100,25 +131,72 @@ export async function PUT(req: Request) {
     data,
   });
 
-  if (result.count === 0) return NextResponse.json({ error: "Tarefa nÃ£o encontrada" }, { status: 404 });
+  if (result.count === 0) {
+    return NextResponse.json(
+      { error: "Tarefa não encontrada" },
+      { status: 404 },
+    );
+  }
 
-  const justCompleted = completed === true && existingTask?.estado_tarefa !== "Finalizada";
-  const gamification = justCompleted
+  // Incrementa contador persistente na transição Pendente -> Finalizada (nunca decrementa ao reabrir)
+  if (justCompleted) {
+    await prisma.usuario.update({
+      where: { id_usuario },
+      data: { totalTasksCompleted: { increment: 1 } },
+    });
+  }
+
+  let gamification = justCompleted
     ? await applyTaskCompletionReward(id_usuario)
     : null;
-  const unlockedAchievements = justCompleted
+
+  const shouldSyncAchievements =
+    justCompleted || dueDate !== undefined || completed !== undefined;
+  const unlockedAchievements = shouldSyncAchievements
     ? await syncAchievements(id_usuario).catch(() => [])
     : [];
 
-  return NextResponse.json({ success: true, gamification, unlockedAchievements });
+  // Se alguma conquista nova concedeu XP bônus, atualiza os stats retornados ao cliente
+  if (
+    gamification &&
+    unlockedAchievements.some((achievement) => achievement.xpReward > 0)
+  ) {
+    const freshUser = await prisma.usuario.findUnique({
+      where: { id_usuario },
+      select: {
+        streakCount: true,
+        longestStreak: true,
+        xpPoints: true,
+        level: true,
+      },
+    });
+    if (freshUser) {
+      gamification = buildGamificationStats(freshUser);
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    gamification,
+    unlockedAchievements,
+  });
 }
 
 export async function DELETE(req: Request) {
   const id_usuario = await getUsuarioId();
-  if (!id_usuario) return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+  if (!id_usuario) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
 
   const { id } = await req.json();
 
-  await prisma.tarefa.deleteMany({ where: { id_tarefa: Number(id), id_usuario } });
-  return NextResponse.json({ success: true });
+  await prisma.tarefa.deleteMany({
+    where: { id_tarefa: Number(id), id_usuario },
+  });
+
+  const unlockedAchievements = await syncAchievements(id_usuario).catch(
+    () => [],
+  );
+
+  return NextResponse.json({ success: true, unlockedAchievements });
 }

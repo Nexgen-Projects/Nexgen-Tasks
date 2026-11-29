@@ -33,6 +33,13 @@ model Usuario {
   lastAiResponse Json? @map("last_ai_response")
   lastAiQueryAt DateTime? @map("last_ai_query_at")
   lastActiveDay DateTime? @db.Date @map("last_active_day")
+  timezone      String    @default("America/Sao_Paulo")
+  totalTasksCompleted Int @default(0) @map("total_tasks_completed")
+  totalAiQueries      Int @default(0) @map("total_ai_queries")
+  totalShopPurchases  Int @default(0) @map("total_shop_purchases")
+  totalXpSpent        Int @default(0) @map("total_xp_spent")
+  peakOverdueTasks    Int @default(0) @map("peak_overdue_tasks")
+  achievementsXpEnabled Boolean @default(true) @map("achievements_xp_enabled")
   data_criacao DateTime? @default(now())
   tarefas      Tarefa[]
   weeklyTasks  WeeklyTask[]
@@ -55,6 +62,8 @@ model Tarefa {
   ordem         Int       @default(0)
   // Momento (UTC) em que a tarefa foi concluída; null se pendente ou concluída antes desta coluna existir
   data_conclusao DateTime? @map("data_conclusao")
+  // Null para tarefas anteriores à migration; preenchido com now() apenas em novas criações
+  createdAt     DateTime? @default(now()) @map("created_at")
   id_usuario    Int
   usuario       Usuario   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
   weeklyTaskSync WeeklyTaskTodoSync?
@@ -150,15 +159,43 @@ model StreakHistory {
   @@map("streak_history")
 }
 
-model UserAchievement {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     Int      @map("id_usuario")
-  // Código da conquista definido em src/lib/achievements-catalog.ts
-  code       String
-  unlockedAt DateTime @default(now()) @map("unlocked_at")
-  user       Usuario  @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+model Achievement {
+  id               String            @id @default(uuid()) @db.Uuid
+  code             String            @unique
+  name             String
+  description      String
+  category         String
+  icon             String
+  color            String?
+  rarity           String
+  target           Int               @default(1)
+  xpReward         Int               @default(0) @map("xp_reward")
+  isSecret         Boolean           @default(false) @map("is_secret")
+  sortOrder        Int               @default(0) @map("sort_order")
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  userAchievements UserAchievement[]
 
+  @@index([category, sortOrder])
+  @@index([isActive, sortOrder])
+  @@map("achievement")
+}
+
+model UserAchievement {
+  id               String      @id @default(uuid()) @db.Uuid
+  userId           Int         @map("id_usuario")
+  achievementId    String      @map("achievement_id") @db.Uuid
+  /// @deprecated Usar achievementId; coluna mantida temporariamente para validação pós-migração
+  code             String?
+  unlockedAt       DateTime    @default(now()) @map("unlocked_at")
+  seenAt           DateTime?   @map("seen_at")
+  progressSnapshot Int?        @map("progress_snapshot")
+  user             Usuario     @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+  achievement      Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
   @@unique([userId, code])
+  @@index([userId])
   @@index([userId, unlockedAt])
   @@map("user_achievement")
 }

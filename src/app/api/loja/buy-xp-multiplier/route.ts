@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -41,19 +42,43 @@ export async function POST() {
 
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
+  const shouldTrackPurchase = !isAdmin && cost > 0;
   const updatedUsuario = await prisma.usuario.update({
     where: { id_usuario },
     data: {
       xpPoints: isAdmin ? usuario.xpPoints : usuario.xpPoints - cost,
       xpMultiplierExpiresAt: expiresAt,
+      ...(shouldTrackPurchase
+        ? {
+            totalShopPurchases: { increment: 1 },
+            totalXpSpent: { increment: cost },
+          }
+        : {}),
     },
     select: { xpPoints: true, level: true, xpMultiplierExpiresAt: true },
   });
 
+  const unlockedAchievements = await syncAchievements(id_usuario).catch(
+    () => [],
+  );
+  let finalXpPoints = updatedUsuario.xpPoints;
+  let finalLevel = updatedUsuario.level;
+  if (unlockedAchievements.some((a) => a.xpReward > 0)) {
+    const fresh = await prisma.usuario.findUnique({
+      where: { id_usuario },
+      select: { xpPoints: true, level: true },
+    });
+    if (fresh) {
+      finalXpPoints = fresh.xpPoints;
+      finalLevel = fresh.level;
+    }
+  }
+
   return NextResponse.json({
     success: true,
-    xpPoints: updatedUsuario.xpPoints,
-    level: updatedUsuario.level,
+    xpPoints: finalXpPoints,
+    level: finalLevel,
     xpMultiplierExpiresAt: updatedUsuario.xpMultiplierExpiresAt,
+    unlockedAchievements,
   });
 }

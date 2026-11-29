@@ -1,7 +1,7 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+﻿import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import type { RecommendationResponse } from "@/lib/recommendation";
-import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -165,7 +165,7 @@ export async function GET() {
     return NextResponse.json(
       {
         error:
-          "Limite diário de consultas gratuitas atingido. Compre consultas extras na loja para continuar.",
+          "Limite diÃ¡rio de consultas gratuitas atingido. Compre consultas extras na loja para continuar.",
       },
       { status: 429 },
     );
@@ -238,11 +238,26 @@ ${JSON.stringify(
           purchasedAiQueries: nextPurchasedAiQueries,
           lastAiQueryAt: today,
           lastAiResponse,
+          totalAiQueries: { increment: 1 },
+        },
+      });
+    } else {
+      await prisma.usuario.update({
+        where: { id_usuario: userId },
+        data: {
+          totalAiQueries: { increment: 1 },
         },
       });
     }
 
-    return NextResponse.json(normalized);
+    const unlockedAchievements = await syncAchievements(userId).catch(
+      () => [],
+    );
+
+    return NextResponse.json({
+      ...normalized,
+      unlockedAchievements,
+    });
   } catch (error) {
     return NextResponse.json(
       {

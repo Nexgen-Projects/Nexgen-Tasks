@@ -22,6 +22,8 @@ import {
 } from "./actions";
 import NexgenLogo from "@/components/NexgenLogo";
 import Sidebar from "@/components/Sidebar";
+import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import type { UnlockedAchievement } from "@/lib/achievements-catalog";
 import { useSession } from "next-auth/react";
 
 const SHOP_ITEM_COST = 500;
@@ -81,6 +83,7 @@ async function buyShieldAction() {
     item: string;
     xpPoints: number;
     streakShields: number;
+    unlockedAchievements?: UnlockedAchievement[];
   };
 }
 
@@ -99,6 +102,7 @@ async function buyXpMultiplierAction() {
     xpPoints: number;
     level: number;
     xpMultiplierExpiresAt: string | null;
+    unlockedAchievements?: UnlockedAchievement[];
   };
 }
 
@@ -169,6 +173,7 @@ export default function LojaPage() {
         streakShields: result.streakShields ?? prev.streakShields,
       }));
       toast.success("Escudo de Streak comprado com sucesso!");
+      notifyUnlockedAchievements(result.unlockedAchievements);
       router.refresh();
     } catch (error) {
       toast.error(
@@ -196,6 +201,7 @@ export default function LojaPage() {
           result.xpMultiplierExpiresAt ?? prev.xpMultiplierExpiresAt,
       }));
       toast.success("Multiplicador de XP ativado por 24 horas");
+      notifyUnlockedAchievements(result.unlockedAchievements);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao ativar multiplicador",
@@ -237,6 +243,7 @@ export default function LojaPage() {
       }));
       setTheme(theme === "default" ? "light" : theme);
       toast.success(`Tema ${themeLabel(theme)} comprado e equipado`);
+      notifyUnlockedAchievements(result.unlockedAchievements);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao comprar tema",
@@ -261,6 +268,7 @@ export default function LojaPage() {
           : null,
       }));
       toast.success("Congelador de Streak ativado por 7 dias");
+      notifyUnlockedAchievements(result.unlockedAchievements);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao ativar congelador",
@@ -284,6 +292,7 @@ export default function LojaPage() {
           result.purchasedAiQueries ?? prev.purchasedAiQueries,
       }));
       toast.success("Análise Avançada da IA liberada");
+      notifyUnlockedAchievements(result.unlockedAchievements);
     } catch (error) {
       toast.error(
         error instanceof Error
