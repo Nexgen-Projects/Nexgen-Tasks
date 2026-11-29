@@ -40,6 +40,10 @@ model Usuario {
   totalXpSpent        Int @default(0) @map("total_xp_spent")
   peakOverdueTasks    Int @default(0) @map("peak_overdue_tasks")
   achievementsXpEnabled Boolean @default(true) @map("achievements_xp_enabled")
+  coins           Int     @default(0)
+  totalCoinsSpent Int     @default(0) @map("total_coins_spent")
+  // @deprecated totalXpSpent: parar de escrever, mantido para histórico
+  coinTransactions CoinTransaction[]
   data_criacao DateTime? @default(now())
   tarefas      Tarefa[]
   weeklyTasks  WeeklyTask[]
@@ -173,6 +177,7 @@ model Achievement {
   isSecret         Boolean           @default(false) @map("is_secret")
   sortOrder        Int               @default(0) @map("sort_order")
   isActive         Boolean           @default(true) @map("is_active")
+  coinReward       Int               @default(0) @map("coin_reward")
   createdAt        DateTime          @default(now()) @map("created_at")
   userAchievements UserAchievement[]
 
@@ -198,6 +203,23 @@ model UserAchievement {
   @@index([userId])
   @@index([userId, unlockedAt])
   @@map("user_achievement")
+}
+
+model CoinTransaction {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         Int      @map("id_usuario")
+  amount         Int
+  balanceAfter   Int      @map("balance_after")
+  type           String   // task | backlog | weekly_task | level_up | achievement | purchase | grant_migration | pack_purchase | admin_adjust
+  referenceType  String?  @map("reference_type")
+  referenceId    String?  @map("reference_id")
+  description    String?
+  idempotencyKey String   @unique @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+  user           Usuario  @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("coin_transaction")
 }
 
 // ========== TABELAS NOVAS (NextAuth) ==========
