@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpenCheck,
+  CalendarDays,
+  ChevronDown,
+  Flame,
+  ListTodo,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 type FaqItem = {
@@ -13,7 +21,8 @@ type FaqItem = {
 type FaqCategory = {
   id: string;
   label: string;
-  emoji: string;
+  icon: LucideIcon;
+  iconClassName: string;
   items: FaqItem[];
 };
 
@@ -21,7 +30,8 @@ const faqCategories: FaqCategory[] = [
   {
     id: "agenda",
     label: "Agenda Fixa",
-    emoji: "📅",
+    icon: CalendarDays,
+    iconClassName: "text-[var(--primary)]",
     items: [
       {
         id: "agenda-blocks",
@@ -40,7 +50,8 @@ const faqCategories: FaqCategory[] = [
   {
     id: "backlog",
     label: "Meu Backlog",
-    emoji: "📦",
+    icon: BookOpenCheck,
+    iconClassName: "text-[var(--primary)]",
     items: [
       {
         id: "backlog-content",
@@ -59,7 +70,8 @@ const faqCategories: FaqCategory[] = [
   {
     id: "gamification",
     label: "Streaks, Nível e XP",
-    emoji: "🔥",
+    icon: Flame,
+    iconClassName: "text-orange-500",
     items: [
       {
         id: "xp-level",
@@ -71,14 +83,15 @@ const faqCategories: FaqCategory[] = [
         id: "streak",
         question: "Como funciona o contador de dias seguidos (Streak)?",
         answer:
-          'Ao concluir pelo menos uma atividade no dia, o seu "foguinho" (🔥) se mantém aceso e acumula +1 dia de consistência. Se você passar um dia inteiro sem concluir nada, o contador reseta para manter seu compromisso real com a rotina.',
+          'Ao concluir pelo menos uma atividade no dia, o seu "foguinho" se mantém aceso e acumula +1 dia de consistência. Se você passar um dia inteiro sem concluir nada, o contador reseta para manter seu compromisso real com a rotina.',
       },
     ],
   },
   {
     id: "tasks",
     label: "Tarefas do Dia",
-    emoji: "✅",
+    icon: ListTodo,
+    iconClassName: "text-emerald-500",
     items: [
       {
         id: "create-task",
@@ -174,7 +187,10 @@ export default function HelpPage() {
         {faqCategories.map((category) => (
           <section key={category.id}>
             <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[var(--text)]">
-              <span aria-hidden="true">{category.emoji}</span>
+              <category.icon
+                className={`h-5 w-5 ${category.iconClassName}`}
+                aria-hidden
+              />
               {category.label}
             </h2>
             <div className="space-y-2">

@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarDays, Trophy } from "lucide-react";
+
 export type ConquistasTabKey = "conquistas" | "atividade";
 
 interface TabBarProps {
@@ -21,13 +23,14 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
         aria-selected={activeTab === "conquistas"}
         aria-controls="panel-conquistas"
         onClick={() => onTabChange("conquistas")}
-        className={`flex-1 rounded-xl px-4 py-2 text-center text-sm font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+        className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
           activeTab === "conquistas"
             ? "bg-[var(--subbackground)] text-[var(--text)]"
             : "text-[var(--subText)] hover:text-[var(--text)]"
         }`}
       >
-        🏆 Conquistas
+        <Trophy className="h-4 w-4" aria-hidden />
+        Conquistas
       </button>
       <button
         type="button"
@@ -36,13 +39,14 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
         aria-selected={activeTab === "atividade"}
         aria-controls="panel-atividade"
         onClick={() => onTabChange("atividade")}
-        className={`flex-1 rounded-xl px-4 py-2 text-center text-sm font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+        className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
           activeTab === "atividade"
             ? "bg-[var(--subbackground)] text-[var(--text)]"
             : "text-[var(--subText)] hover:text-[var(--text)]"
         }`}
       >
-        📅 Atividade
+        <CalendarDays className="h-4 w-4" aria-hidden />
+        Atividade
       </button>
     </div>
   );

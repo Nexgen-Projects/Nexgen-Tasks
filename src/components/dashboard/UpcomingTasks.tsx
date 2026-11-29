@@ -22,7 +22,7 @@ export default function UpcomingTasks({ tasks, today, className }: UpcomingTasks
         <div className="flex flex-col items-center py-6 text-center">
           <CalendarClock className="mb-2 h-10 w-10 text-[var(--subText)]" aria-hidden />
           <p className="text-sm text-[var(--subText)]">
-            Nenhuma tarefa pendente. Aproveite! 🎉
+            Nenhuma tarefa pendente. Aproveite!
           </p>
         </div>
       ) : (

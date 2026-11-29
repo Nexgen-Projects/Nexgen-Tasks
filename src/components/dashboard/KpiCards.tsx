@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Flame,
+  PartyPopper,
   Star,
   type LucideIcon,
 } from "lucide-react";
@@ -123,7 +124,16 @@ export default function KpiCards({ summary }: { summary: DashboardSummary }) {
         label="Atrasadas"
         value={kpis.overdue}
         tone={hasOverdue ? "danger" : "default"}
-        footer={hasOverdue ? "Ver tarefas atrasadas →" : "Tudo em dia 🎉"}
+        footer={
+          hasOverdue ? (
+            "Ver tarefas atrasadas →"
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              Tudo em dia
+              <PartyPopper className="h-3.5 w-3.5 text-emerald-500" aria-hidden />
+            </span>
+          )
+        }
         href={hasOverdue ? "/tasks?filtro=atrasadas" : undefined}
         ariaLabel={
           hasOverdue

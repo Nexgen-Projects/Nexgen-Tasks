@@ -25,6 +25,8 @@ import {
   Trash2,
   CalendarX2,
   AlertTriangle,
+  ClipboardList,
+  X,
 } from "lucide-react";
 
 import TaskCard, { type Todo } from "@/components/TaskCard";
@@ -371,6 +373,7 @@ function TasksPageContent() {
                     onClick={() => {
                       setFilterType(null);
                     }}
+                    aria-label="Remover filtro de ordenação"
                     className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--primary)] text-white text-xs font-bold"
                   >
                     {filterType === "priority"
@@ -378,7 +381,8 @@ function TasksPageContent() {
                       : filterType === "date"
                         ? "Data"
                         : "Título"}
-                    <ArrowUpDown className="w-3 h-3" />✕
+                    <ArrowUpDown className="w-3 h-3" aria-hidden />
+                    <X className="w-3 h-3" aria-hidden />
                   </button>
                 )}
 
@@ -389,7 +393,8 @@ function TasksPageContent() {
                     className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-500 text-white text-xs font-bold"
                   >
                     <AlertTriangle className="w-3 h-3" aria-hidden />
-                    Atrasadas ✕
+                    Atrasadas
+                    <X className="w-3 h-3" aria-hidden />
                   </button>
                 )}
               </div>
@@ -418,7 +423,10 @@ function TasksPageContent() {
         {/* Tasks */}
         {allTodos.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="text-6xl mb-4">📝</div>
+            <ClipboardList
+              className="w-16 h-16 text-[var(--primary)] mb-4"
+              aria-hidden
+            />
             <h2 className="text-2xl font-bold gradient-text mb-2">
               Bora organizar sua vida!
             </h2>
@@ -431,7 +439,7 @@ function TasksPageContent() {
             <CalendarX2 className="w-16 h-16 text-[var(--subText)] mb-4" />
             <h2 className="text-xl font-bold text-[var(--text)] mb-2">
               {overdueOnly && !selectedDate
-                ? "Nenhuma tarefa atrasada 🎉"
+                ? "Nenhuma tarefa atrasada"
                 : `Nenhuma tarefa ${selectedDate ? "para este dia" : "encontrada"}`}
             </h2>
             <p className="text-[var(--subText)] text-sm mb-4">
