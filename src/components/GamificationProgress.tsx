@@ -9,34 +9,33 @@ type Props = {
 };
 
 export default function GamificationProgress({ stats: externalStats }: Props) {
-  const [stats, setStats] = useState<GamificationStats | null>(externalStats ?? null);
-  const [loading, setLoading] = useState(!externalStats);
+  // Quando externalStats é passado pelo pai, o componente usa apenas esse valor
+  // (nunca faz fetch próprio). Quando não é passado, busca via API.
+  const [fetchedStats, setFetchedStats] = useState<GamificationStats | null>(null);
+  const [loading, setLoading] = useState(externalStats === undefined);
 
   useEffect(() => {
-    if (externalStats) {
-      setStats(externalStats);
-      setLoading(false);
-    }
-  }, [externalStats]);
-
-  useEffect(() => {
-    if (externalStats) return;
+    if (externalStats !== undefined) return;
 
     fetch("/api/gamification")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setStats(data))
-      .catch(() => setStats(null))
+      .then((data: GamificationStats | null) => setFetchedStats(data))
+      .catch(() => setFetchedStats(null))
       .finally(() => setLoading(false));
   }, [externalStats]);
 
+  // Escuta atualizações de gamificação disparadas por outras partes do app.
   useEffect(() => {
     function onUpdate(e: Event) {
-      setStats((e as CustomEvent<GamificationStats>).detail);
+      setFetchedStats((e as CustomEvent<GamificationStats>).detail);
     }
 
     window.addEventListener("gamification:update", onUpdate);
     return () => window.removeEventListener("gamification:update", onUpdate);
   }, []);
+
+  // Prioriza a prop externa; se não houver, usa o estado buscado via fetch.
+  const stats = externalStats !== undefined ? externalStats : fetchedStats;
 
   if (loading) {
     return (
