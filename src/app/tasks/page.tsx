@@ -35,6 +35,7 @@ import InputSearch from "@/components/InputSearch";
 import Sidebar from "@/components/Sidebar";
 import TaskCalendar from "@/components/TaskCalendar";
 import MobileHeader from "@/components/MobileHeader";
+import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
 
 type FilterType = "priority" | "date" | "title" | null;
 type SortDir = "asc" | "desc";
@@ -198,9 +199,11 @@ function TasksPageContent() {
       body: JSON.stringify(task),
     });
     if (res.ok) {
+      const data = await res.json();
       setShowAddForm(false);
       fetchTodos();
       toast.success("Tarefa criada!");
+      notifyUnlockedAchievements(data.unlockedAchievements);
     } else {
       toast.error("Erro ao criar tarefa");
     }
@@ -223,13 +226,7 @@ function TasksPageContent() {
         toast.success(`+10 XP · Nv. ${data.gamification.level}`);
       }
 
-      if (Array.isArray(data.unlockedAchievements)) {
-        for (const achievement of data.unlockedAchievements as {
-          title: string;
-        }[]) {
-          toast.info(`🏆 Conquista desbloqueada: ${achievement.title}`);
-        }
-      }
+      notifyUnlockedAchievements(data.unlockedAchievements);
     }
 
     setAllTodos((prev) =>
@@ -238,23 +235,31 @@ function TasksPageContent() {
   }
 
   async function handleDelete(id: string) {
-    await fetch("/api/todos", {
+    const res = await fetch("/api/todos", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
     setAllTodos((prev) => prev.filter((t) => t.id !== id));
     toast.success("Tarefa deletada!");
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      notifyUnlockedAchievements(data?.unlockedAchievements);
+    }
   }
 
   async function handleUpdate(id: string, data: Partial<Todo>) {
-    await fetch("/api/todos", {
+    const res = await fetch("/api/todos", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...data }),
     });
     fetchTodos();
     toast.success("Tarefa atualizada!");
+    if (res.ok) {
+      const payload = await res.json().catch(() => null);
+      notifyUnlockedAchievements(payload?.unlockedAchievements);
+    }
   }
 
   async function handleDeleteCompleted() {

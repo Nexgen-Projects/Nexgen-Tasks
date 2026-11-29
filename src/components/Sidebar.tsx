@@ -33,6 +33,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  badge?: number;
 }
 
 const workspaceNavItems: NavItem[] = [
@@ -99,6 +100,11 @@ function SidebarSection({
                 }`}
               />
               <span>{item.label}</span>
+              {!!item.badge && item.badge > 0 && (
+                <span className="ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                  {item.badge > 9 ? "9+" : item.badge}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -121,6 +127,7 @@ function SidebarContent({
     | undefined;
 }) {
   const [isAdminRole, setIsAdminRole] = useState(false);
+  const [unseenAchievements, setUnseenAchievements] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -138,6 +145,44 @@ function SidebarContent({
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadUnseenCount() {
+      try {
+        const res = await fetch("/api/achievements");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (mounted) setUnseenAchievements(Number(data.unseenCount ?? 0));
+      } catch {
+        // ignore
+      }
+    }
+
+    void loadUnseenCount();
+
+    function onAchievementsUnlocked() {
+      void loadUnseenCount();
+    }
+    function onAchievementsSeen() {
+      if (mounted) setUnseenAchievements(0);
+    }
+
+    window.addEventListener("achievements:unlocked", onAchievementsUnlocked);
+    window.addEventListener("achievements:seen", onAchievementsSeen);
+    return () => {
+      mounted = false;
+      window.removeEventListener("achievements:unlocked", onAchievementsUnlocked);
+      window.removeEventListener("achievements:seen", onAchievementsSeen);
+    };
+  }, []);
+
+  const gamificationNavItemsWithBadge: NavItem[] = gamificationNavItems.map(
+    (item) =>
+      item.href === "/conquistas"
+        ? { ...item, badge: unseenAchievements }
+        : item,
+  );
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-4 py-4">
@@ -204,7 +249,7 @@ function SidebarContent({
         />
         <SidebarSection
           label="Gamificação"
-          items={gamificationNavItems}
+          items={gamificationNavItemsWithBadge}
           pathname={pathname}
           mobile={mobile}
           onClose={onClose}

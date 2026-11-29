@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -37,19 +38,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "XP insuficiente" }, { status: 400 });
   }
 
+  const shouldTrackPurchase = !isAdmin && cost > 0;
   const updatedUsuario = await prisma.usuario.update({
     where: { id_usuario },
     data: {
       xpPoints: isAdmin ? usuario.xpPoints : usuario.xpPoints - cost,
       streakShields: usuario.streakShields + 1,
+      ...(shouldTrackPurchase
+        ? {
+            totalShopPurchases: { increment: 1 },
+            totalXpSpent: { increment: cost },
+          }
+        : {}),
     },
     select: { xpPoints: true, streakShields: true },
   });
 
+  const unlockedAchievements = await syncAchievements(id_usuario).catch(
+    () => [],
+  );
+  let finalXpPoints = updatedUsuario.xpPoints;
+  if (unlockedAchievements.some((a) => a.xpReward > 0)) {
+    const fresh = await prisma.usuario.findUnique({
+      where: { id_usuario },
+      select: { xpPoints: true },
+    });
+    if (fresh) finalXpPoints = fresh.xpPoints;
+  }
+
   return NextResponse.json({
     success: true,
     item,
-    xpPoints: updatedUsuario.xpPoints,
+    xpPoints: finalXpPoints,
     streakShields: updatedUsuario.streakShields,
+    unlockedAchievements,
   });
 }

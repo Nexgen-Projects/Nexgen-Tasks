@@ -1,73 +1,123 @@
 import { prisma } from "@/lib/prisma";
-import {
-  ACHIEVEMENTS,
-  getAchievement,
-  type AchievementMetrics,
-  type UnlockedAchievement,
+import type {
+  AchievementCategory,
+  AchievementIcon,
+  AchievementRarity,
+  UnlockedAchievement,
 } from "@/lib/achievements-catalog";
+import {
+  evaluateAchievementCode,
+  loadUserAchievementMetrics,
+  syncAchievementsWithClient,
+} from "@/lib/achievements-engine";
 
-async function loadAchievementMetrics(
-  userId: number,
-): Promise<AchievementMetrics | null> {
-  const [usuario, completedTasks, activeDays] = await Promise.all([
-    prisma.usuario.findUnique({
-      where: { id_usuario: userId },
-      select: { longestStreak: true, level: true },
-    }),
-    prisma.tarefa.count({
-      where: { id_usuario: userId, estado_tarefa: "Finalizada" },
-    }),
-    prisma.streakHistory.count({ where: { userId } }),
-  ]);
-
-  if (!usuario) return null;
-
-  return {
-    completedTasks,
-    longestStreak: usuario.longestStreak,
-    level: usuario.level,
-    activeDays,
-  };
-}
+export type AchievementCatalogWithStatus = {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  category: AchievementCategory;
+  icon: AchievementIcon | string;
+  color: string | null;
+  rarity: AchievementRarity;
+  target: number;
+  progress: number;
+  xpReward: number;
+  isSecret: boolean;
+  sortOrder: number;
+  isUnlocked: boolean;
+  unlockedAt: string | null;
+  seenAt: string | null;
+  isNew: boolean;
+};
 
 /**
- * Avalia o catálogo e grava as conquistas ainda não desbloqueadas.
- * Idempotente (unique userId+code). Retorna apenas as recém-desbloqueadas.
- * Também funciona como backfill para usuários que já tinham progresso.
+ * Avalia e persiste conquistas para o usuário a partir do catálogo no banco.
+ * Concede XP para conquistas novas com xpReward > 0 e recalcula o nível.
  */
 export async function syncAchievements(
   userId: number,
 ): Promise<UnlockedAchievement[]> {
-  const [metrics, existing] = await Promise.all([
-    loadAchievementMetrics(userId),
+  return syncAchievementsWithClient(prisma, userId, { grantXp: true });
+}
+
+export async function getAchievementsCatalogForUser(userId: number): Promise<{
+  achievements: AchievementCatalogWithStatus[];
+  unlockedCount: number;
+  totalCount: number;
+  totalXpEarned: number;
+  unseenCount: number;
+}> {
+  const [catalog, userAchievements, metrics] = await Promise.all([
+    prisma.achievement.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+    }),
     prisma.userAchievement.findMany({
       where: { userId },
-      select: { code: true },
+      select: { achievementId: true, unlockedAt: true, seenAt: true },
     }),
+    loadUserAchievementMetrics(prisma, userId),
   ]);
 
-  if (!metrics) return [];
-
-  const alreadyUnlocked = new Set(existing.map((a) => a.code));
-  const newlyUnlocked = ACHIEVEMENTS.filter(
-    (a) => !alreadyUnlocked.has(a.code) && a.isUnlocked(metrics),
+  const unlockedMap = new Map(
+    userAchievements.map((ua) => [ua.achievementId, ua]),
   );
 
-  if (newlyUnlocked.length === 0) return [];
+  let unlockedCount = 0;
+  let totalXpEarned = 0;
+  let unseenCount = 0;
 
-  const unlockedAt = new Date();
-  await prisma.userAchievement.createMany({
-    data: newlyUnlocked.map((a) => ({ userId, code: a.code, unlockedAt })),
-    skipDuplicates: true,
+  const achievements: AchievementCatalogWithStatus[] = catalog.map((a) => {
+    const ua = unlockedMap.get(a.id);
+    const isUnlocked = Boolean(ua);
+    const isHidden = a.isSecret && !isUnlocked;
+    const isNew = isUnlocked && !ua?.seenAt;
+
+    if (isUnlocked) {
+      unlockedCount += 1;
+      totalXpEarned += a.xpReward;
+    }
+    if (isNew) {
+      unseenCount += 1;
+    }
+
+    const rawProgress = isUnlocked
+      ? a.target
+      : isHidden || !metrics
+        ? 0
+        : Math.min(a.target, evaluateAchievementCode(a.code, metrics).progress);
+
+    return {
+      id: a.id,
+      code: a.code,
+      name: isHidden ? "???" : a.name,
+      description: isHidden
+        ? "Conquista secreta — desbloqueie para revelar."
+        : a.description,
+      category: a.category as AchievementCategory,
+      icon: isHidden ? "Lock" : a.icon,
+      color: a.color,
+      rarity: a.rarity as AchievementRarity,
+      target: a.target,
+      progress: rawProgress,
+      xpReward: a.xpReward,
+      isSecret: a.isSecret,
+      sortOrder: a.sortOrder,
+      isUnlocked,
+      unlockedAt: ua?.unlockedAt?.toISOString() ?? null,
+      seenAt: ua?.seenAt?.toISOString() ?? null,
+      isNew,
+    };
   });
 
-  return newlyUnlocked.map((a) => ({
-    code: a.code,
-    title: a.title,
-    description: a.description,
-    icon: a.icon,
-    unlockedAt: unlockedAt.toISOString(),
-  }));
+  return {
+    achievements,
+    unlockedCount,
+    totalCount: catalog.length,
+    totalXpEarned,
+    unseenCount,
+  };
 }
 
 export async function getRecentAchievements(
@@ -75,34 +125,40 @@ export async function getRecentAchievements(
   limit: number,
 ): Promise<UnlockedAchievement[]> {
   const rows = await prisma.userAchievement.findMany({
-    where: { userId },
+    where: {
+      userId,
+      achievement: { isActive: true },
+    },
     orderBy: { unlockedAt: "desc" },
-    // busca a mais para compensar códigos removidos do catálogo
-    take: limit + 5,
-    select: { code: true, unlockedAt: true },
+    take: limit,
+    include: {
+      achievement: true,
+    },
   });
 
-  return rows
-    .flatMap((row) => {
-      const def = getAchievement(row.code);
-      if (!def) return [];
-      return [
-        {
-          code: def.code,
-          title: def.title,
-          description: def.description,
-          icon: def.icon,
-          unlockedAt: row.unlockedAt.toISOString(),
-        },
-      ];
-    })
-    .slice(0, limit);
+  return rows.map((row) => ({
+    id: row.achievement.id,
+    code: row.achievement.code,
+    name: row.achievement.name,
+    title: row.achievement.name,
+    description: row.achievement.description,
+    category: row.achievement.category as AchievementCategory,
+    icon: row.achievement.icon as AchievementIcon,
+    color: row.achievement.color,
+    rarity: row.achievement.rarity as AchievementRarity,
+    xpReward: row.achievement.xpReward,
+    unlockedAt: row.unlockedAt.toISOString(),
+  }));
 }
 
 export async function getUnlockedAchievementMap(userId: number) {
   const rows = await prisma.userAchievement.findMany({
     where: { userId },
-    select: { code: true, unlockedAt: true },
+    select: {
+      achievementId: true,
+      unlockedAt: true,
+      achievement: { select: { code: true } },
+    },
   });
-  return new Map(rows.map((r) => [r.code, r.unlockedAt]));
+  return new Map(rows.map((r) => [r.achievement.code, r.unlockedAt]));
 }

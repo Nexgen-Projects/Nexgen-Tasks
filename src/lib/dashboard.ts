@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { buildGamificationStats, type GamificationStats } from "@/lib/gamification";
 import { getRecentAchievements, syncAchievements } from "@/lib/achievements";
-import { ACHIEVEMENTS, type UnlockedAchievement } from "@/lib/achievements-catalog";
+import type { UnlockedAchievement } from "@/lib/achievements-catalog";
 
 // ---------- Tipos públicos (consumidos pelo cliente via `import type`) ----------
 
@@ -44,6 +44,7 @@ export type DashboardSummary = {
     recent: UnlockedAchievement[];
     unlockedCount: number;
     totalCount: number;
+    unseenCount: number;
   };
 };
 
@@ -144,6 +145,8 @@ export async function getDashboardSummary(
     upcomingCandidates,
     recentAchievements,
     unlockedCount,
+    totalCount,
+    unseenCount,
   ] = await Promise.all([
     prisma.usuario.findUnique({
       where: { id_usuario: userId },
@@ -183,7 +186,11 @@ export async function getDashboardSummary(
       select: { id_tarefa: true, titulo: true, prioridade: true, data_prazo: true },
     }),
     getRecentAchievements(userId, RECENT_ACHIEVEMENTS_LIMIT),
-    prisma.userAchievement.count({ where: { userId } }),
+    prisma.userAchievement.count({
+      where: { userId, achievement: { isActive: true } },
+    }),
+    prisma.achievement.count({ where: { isActive: true } }),
+    prisma.userAchievement.count({ where: { userId, seenAt: null } }),
   ]);
 
   if (!usuario) return null;
@@ -274,7 +281,8 @@ export async function getDashboardSummary(
     achievements: {
       recent: recentAchievements,
       unlockedCount,
-      totalCount: ACHIEVEMENTS.length,
+      totalCount,
+      unseenCount,
     },
   };
 }

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -43,20 +44,40 @@ export async function POST(req: Request) {
   const unlockedThemes = new Set(usuario.unlockedThemes ?? []);
   unlockedThemes.add(theme);
 
+  const shouldTrackPurchase = !isAdmin && cost > 0;
   const updatedUsuario = await prisma.usuario.update({
     where: { id_usuario },
     data: {
       xpPoints: isAdmin ? usuario.xpPoints : usuario.xpPoints - cost,
       unlockedThemes: Array.from(unlockedThemes),
       currentTheme: usuario.currentTheme ?? theme,
+      ...(shouldTrackPurchase
+        ? {
+            totalShopPurchases: { increment: 1 },
+            totalXpSpent: { increment: cost },
+          }
+        : {}),
     },
     select: { xpPoints: true, unlockedThemes: true, currentTheme: true },
   });
 
+  const unlockedAchievements = await syncAchievements(id_usuario).catch(
+    () => [],
+  );
+  let finalXpPoints = updatedUsuario.xpPoints;
+  if (unlockedAchievements.some((a) => a.xpReward > 0)) {
+    const fresh = await prisma.usuario.findUnique({
+      where: { id_usuario },
+      select: { xpPoints: true },
+    });
+    if (fresh) finalXpPoints = fresh.xpPoints;
+  }
+
   return NextResponse.json({
     success: true,
-    xpPoints: updatedUsuario.xpPoints,
+    xpPoints: finalXpPoints,
     unlockedThemes: updatedUsuario.unlockedThemes,
     currentTheme: updatedUsuario.currentTheme,
+    unlockedAchievements,
   });
 }

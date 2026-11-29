@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncAchievements } from "@/lib/achievements";
 import { validateBacklogGoalInput } from "@/lib/backlog";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
@@ -60,7 +61,15 @@ export async function PATCH(
       );
     }
 
-    return NextResponse.json(serializeBacklogGoal(updatedGoal));
+    const unlockedAchievements =
+      updatedGoal.status === "COMPLETED"
+        ? await syncAchievements(userId).catch(() => [])
+        : [];
+
+    return NextResponse.json({
+      ...serializeBacklogGoal(updatedGoal),
+      unlockedAchievements,
+    });
   } catch (error) {
     return NextResponse.json(
       {

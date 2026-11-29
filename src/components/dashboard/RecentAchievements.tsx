@@ -19,12 +19,16 @@ export default function RecentAchievements({
   achievements,
   className,
 }: RecentAchievementsProps) {
-  const { recent, unlockedCount, totalCount } = achievements;
+  const { recent, unlockedCount, totalCount, unseenCount } = achievements;
+  const description =
+    unseenCount > 0
+      ? `${unlockedCount} de ${totalCount} desbloqueadas · ${unseenCount} nova${unseenCount > 1 ? "s" : ""}`
+      : `${unlockedCount} de ${totalCount} desbloqueadas`;
 
   return (
     <DashboardCard
       title="Conquistas recentes"
-      description={`${unlockedCount} de ${totalCount} desbloqueadas`}
+      description={description}
       action={{ label: "Ver todas", href: "/conquistas" }}
       className={className}
     >
