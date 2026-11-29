@@ -46,3 +46,59 @@
    - Publique a nova versão do app e reabra o tráfego.
    - *(Proteção extra)* Caso precise pausar recompensas em XP temporariamente em qualquer ambiente, defina `ACHIEVEMENTS_DISABLE_XP=true`.
    - Após validar tudo em produção, a coluna deprecated `user_achievement.code` poderá ser removida em uma migration futura.
+
+---
+
+# Runbook — Economia de Moedas (`feat/coins-economy`)
+
+## Ordem obrigatória de deploy
+
+> **IMPORTANTE:** Execute os passos abaixo em sequência rápida, mantendo o app antigo fora do ar (ou em modo manutenção) entre a migration e o deploy da nova versão, porque o app antigo ainda debita `xp_points` e ignora `coins`.
+
+1. **Backup (`pg_dump`)**
+   ```bash
+   pg_dump "$DATABASE_URL" -Fc -f "backup_pre_coins_$(date +%Y%m%d_%H%M%S).dump"
+   ```
+
+2. **Parar app antigo + aplicar Migration estrutural**
+   Aplique `prisma/migrations/20261129_coins_economy.sql` (somente DDL idempotente):
+   - Cria `usuario.coins` (`DEFAULT 0`, `CHECK (coins >= 0)`)
+   - Cria `usuario.total_coins_spent` (`DEFAULT 0`)
+   - Cria `achievement.coin_reward` (`DEFAULT 0`)
+   - Cria a tabela `coin_transaction` e seu índice `(id_usuario, created_at DESC)`
+
+3. **Seed do catálogo (`coin_reward` + descrição de `shop_spend_500`)**
+   ```bash
+   npx tsx --env-file=.env prisma/seed-achievements.ts
+   ```
+
+4. **Retroativo — Dry-Run (ler o resumo antes de aplicar)**
+   ```bash
+   npx tsx --env-file=.env scripts/grant-initial-coins.ts
+   ```
+   Verifique os valores por usuário (`tasks`, `levels`, `achievements`, `backlog`, saldo final) e eventuais alertas de rebaixamento de nível por compras antigas com XP.
+
+5. **Retroativo — Apply**
+   ```bash
+   npx tsx --env-file=.env scripts/grant-initial-coins.ts --apply
+   ```
+
+6. **Verificações SQL pós-etapa**
+   ```sql
+   -- 1. Todas as conquistas ativas com coin_reward preenchido
+   SELECT COUNT(*) AS sem_coin_reward FROM achievement WHERE is_active = true AND coin_reward <= 0;
+
+   -- 2. Integridade do livro-razão: soma de coin_transaction deve bater 100% com usuario.coins
+   SELECT
+     u.id_usuario,
+     u.coins AS saldo_cache,
+     COALESCE(SUM(ct.amount), 0) AS soma_ledger
+   FROM usuario u
+   LEFT JOIN coin_transaction ct ON ct.id_usuario = u.id_usuario
+   GROUP BY u.id_usuario, u.coins
+   HAVING u.coins <> COALESCE(SUM(ct.amount), 0);
+   ```
+   As duas queries devem retornar **0 linhas / 0** antes de reabrir o tráfego.
+
+7. **Merge e Deploy imediato**
+   - Faça o merge do PR para `main` e publique a nova versão imediatamente em seguida.

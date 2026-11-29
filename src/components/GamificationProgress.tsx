@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame } from "lucide-react";
+import { Coins, Flame } from "lucide-react";
 import type { GamificationStats } from "@/lib/gamification";
 
 type Props = {
@@ -9,34 +9,33 @@ type Props = {
 };
 
 export default function GamificationProgress({ stats: externalStats }: Props) {
-  const [stats, setStats] = useState<GamificationStats | null>(externalStats ?? null);
-  const [loading, setLoading] = useState(!externalStats);
+  // Quando externalStats é passado pelo pai, o componente usa apenas esse valor
+  // (nunca faz fetch próprio). Quando não é passado, busca via API.
+  const [fetchedStats, setFetchedStats] = useState<GamificationStats | null>(null);
+  const [loading, setLoading] = useState(externalStats === undefined);
 
   useEffect(() => {
-    if (externalStats) {
-      setStats(externalStats);
-      setLoading(false);
-    }
-  }, [externalStats]);
-
-  useEffect(() => {
-    if (externalStats) return;
+    if (externalStats !== undefined) return;
 
     fetch("/api/gamification")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setStats(data))
-      .catch(() => setStats(null))
+      .then((data: GamificationStats | null) => setFetchedStats(data))
+      .catch(() => setFetchedStats(null))
       .finally(() => setLoading(false));
   }, [externalStats]);
 
+  // Escuta atualizações de gamificação disparadas por outras partes do app.
   useEffect(() => {
     function onUpdate(e: Event) {
-      setStats((e as CustomEvent<GamificationStats>).detail);
+      setFetchedStats((e as CustomEvent<GamificationStats>).detail);
     }
 
     window.addEventListener("gamification:update", onUpdate);
     return () => window.removeEventListener("gamification:update", onUpdate);
   }, []);
+
+  // Prioriza a prop externa; se não houver, usa o estado buscado via fetch.
+  const stats = externalStats !== undefined ? externalStats : fetchedStats;
 
   if (loading) {
     return (
@@ -53,19 +52,27 @@ export default function GamificationProgress({ stats: externalStats }: Props) {
 
   return (
     <div className="mt-4 space-y-3 border-t border-[var(--subbackground)] pt-4">
-      <div className="flex items-center gap-2">
-        <Flame
-          className={`h-4 w-4 ${
-            hasStreak ? "text-orange-500" : "text-[var(--subText)] opacity-40"
-          }`}
-        />
-        <span
-          className={`text-xs font-semibold ${
-            hasStreak ? "text-[var(--text)]" : "text-[var(--subText)]"
-          }`}
-        >
-          {hasStreak ? `${stats.streakCount} ${stats.streakCount === 1 ? "dia" : "dias"}` : "0 dias"}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Flame
+            className={`h-4 w-4 ${
+              hasStreak ? "text-orange-500" : "text-[var(--subText)] opacity-40"
+            }`}
+            aria-hidden
+          />
+          <span
+            className={`text-xs font-semibold ${
+              hasStreak ? "text-[var(--text)]" : "text-[var(--subText)]"
+            }`}
+          >
+            {hasStreak ? `${stats.streakCount} ${stats.streakCount === 1 ? "dia" : "dias"}` : "0 dias"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+          <Coins className="h-4 w-4 text-amber-500" aria-hidden />
+          <span>{stats.coins ?? 0} moedas</span>
+        </div>
       </div>
 
       <div>

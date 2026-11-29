@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
 import { validateBacklogGoalInput } from "@/lib/backlog";
+import { COINS_PER_BACKLOG, creditCoins } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 
@@ -61,13 +62,40 @@ export async function PATCH(
       );
     }
 
+    let coins: number | undefined;
+    if (updatedGoal.status === "COMPLETED") {
+      coins = await creditCoins(
+        userId,
+        COINS_PER_BACKLOG,
+        "backlog",
+        `backlog:${updatedGoal.id}:done`,
+        {
+          referenceType: "backlog_goal",
+          referenceId: updatedGoal.id,
+          description: "Meta do backlog concluída",
+        },
+      );
+    }
+
     const unlockedAchievements =
       updatedGoal.status === "COMPLETED"
         ? await syncAchievements(userId).catch(() => [])
         : [];
 
+    if (
+      updatedGoal.status === "COMPLETED" &&
+      unlockedAchievements.some((a) => a.coinReward > 0)
+    ) {
+      const fresh = await prisma.usuario.findUnique({
+        where: { id_usuario: userId },
+        select: { coins: true },
+      });
+      if (fresh) coins = fresh.coins;
+    }
+
     return NextResponse.json({
       ...serializeBacklogGoal(updatedGoal),
+      ...(coins !== undefined ? { coins } : {}),
       unlockedAchievements,
     });
   } catch (error) {
