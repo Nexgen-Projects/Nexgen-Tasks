@@ -250,13 +250,17 @@ ${JSON.stringify(
       });
     }
 
-    const unlockedAchievements = await syncAchievements(userId).catch(
-      () => [],
-    );
+    const { unlockedAchievements, newlyUnlockedThemes } = await syncAchievements(
+      userId,
+    ).catch(() => ({
+      unlockedAchievements: [],
+      newlyUnlockedThemes: [],
+    }));
 
     return NextResponse.json({
       ...normalized,
       unlockedAchievements,
+      newlyUnlockedThemes,
     });
   } catch (error) {
     return NextResponse.json(

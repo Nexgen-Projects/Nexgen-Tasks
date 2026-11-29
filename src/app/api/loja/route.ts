@@ -106,9 +106,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const unlockedAchievements = await syncAchievements(id_usuario).catch(
-      () => [],
-    );
+    const { unlockedAchievements, newlyUnlockedThemes } = await syncAchievements(
+      id_usuario,
+    ).catch(() => ({
+      unlockedAchievements: [],
+      newlyUnlockedThemes: [],
+    }));
 
     let finalCoins = txResult.coins;
     let finalXpPoints = txResult.xpPoints;
@@ -134,6 +137,7 @@ export async function POST(req: Request) {
       xpPoints: finalXpPoints,
       streakShields: txResult.streakShields,
       unlockedAchievements,
+      newlyUnlockedThemes,
     });
   } catch (error) {
     if (error instanceof InsufficientCoinsError) {

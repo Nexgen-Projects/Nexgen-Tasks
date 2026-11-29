@@ -34,8 +34,12 @@ import BacklogGoalModal from "@/components/BacklogGoalModal";
 import ConfirmModal from "@/components/ConfirmModal";
 import NexgenLogo from "@/components/NexgenLogo";
 import Sidebar from "@/components/Sidebar";
-import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import {
+  notifyUnlockedAchievements,
+  notifyUnlockedThemes,
+} from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import type { ThemeCatalogEntry } from "@/lib/themes";
 import {
   BACKLOG_STATUSES,
   getBacklogCategoryLabel,
@@ -311,6 +315,7 @@ export default function BacklogPage() {
     const result = (await response.json()) as {
       error?: string;
       unlockedAchievements?: UnlockedAchievement[];
+      newlyUnlockedThemes?: ThemeCatalogEntry[];
     };
 
     if (!response.ok) {
@@ -323,6 +328,7 @@ export default function BacklogPage() {
     await fetchBacklogGoals();
     toast.success(editingGoal ? "Objetivo atualizado!" : "Objetivo criado!");
     notifyUnlockedAchievements(result.unlockedAchievements);
+    notifyUnlockedThemes(result.newlyUnlockedThemes);
   }
 
   function handleDragStart(event: DragStartEvent) {
@@ -379,8 +385,10 @@ export default function BacklogPage() {
 
     const updated = (await response.json().catch(() => null)) as {
       unlockedAchievements?: UnlockedAchievement[];
+      newlyUnlockedThemes?: ThemeCatalogEntry[];
     } | null;
     notifyUnlockedAchievements(updated?.unlockedAchievements);
+    notifyUnlockedThemes(updated?.newlyUnlockedThemes);
 
     await fetchBacklogGoals();
     router.refresh();

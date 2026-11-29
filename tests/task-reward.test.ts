@@ -15,6 +15,7 @@ import {
   type TaskCompletionStore,
 } from "../src/lib/task-reward-engine.ts";
 import type { UnlockedAchievement } from "../src/lib/achievements-catalog.ts";
+import { getNewlyUnlockedThemes } from "../src/lib/themes.ts";
 
 type MemTask = {
   id_tarefa: number;
@@ -35,6 +36,7 @@ type MemUser = {
   lastActiveDay: string | null;
   xpMultiplierExpiresAt: Date | null;
   totalTasksCompleted: number;
+  unlockedThemes?: string[];
 };
 
 type MemWeeklySync = {
@@ -246,6 +248,11 @@ function createInMemoryTaskStore(opts: {
               stats: buildStats(user),
               xpEarned: rewardXp,
               coinsEarned: Math.max(0, user.coins - initialCoins),
+              newlyUnlockedThemes: getNewlyUnlockedThemes(
+                prevLevel,
+                nextLevel,
+                user.unlockedThemes ?? [],
+              ),
             };
           },
           getWeeklySync: async (taskId) => {
@@ -277,7 +284,10 @@ function createInMemoryTaskStore(opts: {
               throw new Error("Falha simulada em syncAchievements");
             }
             const user = state.users.get(userId);
-            if (!user || !opts.achievementsOnSync) return [];
+            if (!user || !opts.achievementsOnSync) {
+              return { unlockedAchievements: [], newlyUnlockedThemes: [] };
+            }
+            const previousLevel = user.level;
             const candidates = opts.achievementsOnSync(user);
             const newlyUnlocked: UnlockedAchievement[] = [];
             for (const ach of candidates) {
@@ -296,7 +306,14 @@ function createInMemoryTaskStore(opts: {
               }
               newlyUnlocked.push(ach);
             }
-            return newlyUnlocked;
+            return {
+              unlockedAchievements: newlyUnlocked,
+              newlyUnlockedThemes: getNewlyUnlockedThemes(
+                previousLevel,
+                user.level,
+                user.unlockedThemes ?? [],
+              ),
+            };
           },
           getFreshStats: async (userId) => {
             const user = state.users.get(userId);
@@ -370,6 +387,47 @@ describe("Recompensa única por tarefa (rewarded_at)", () => {
     assert.equal(env.getStreakHistoryCount(), 1);
     assert.ok(env.getTask(10).rewardedAt instanceof Date);
     assert.equal(env.getTask(10).estado_tarefa, "Finalizada");
+  });
+
+  it("retorna o tema desbloqueado quando a tarefa causa level-up", async () => {
+    const env = createInMemoryTaskStore({
+      users: [
+        {
+          id_usuario: 1,
+          xpPoints: 190,
+          level: 2,
+          coins: 0,
+          streakCount: 0,
+          longestStreak: 0,
+          lastActiveDay: null,
+          xpMultiplierExpiresAt: null,
+          totalTasksCompleted: 0,
+        },
+      ],
+      tasks: [
+        {
+          id_tarefa: 11,
+          id_usuario: 1,
+          titulo: "Tarefa de level-up",
+          estado_tarefa: "Pendente",
+          data_conclusao: null,
+          rewardedAt: null,
+        },
+      ],
+    });
+
+    const res = await executeTodoUpdateWithStore(env.store, 1, {
+      id: 11,
+      completed: true,
+    });
+
+    assert.equal(res.found, true);
+    if (!res.found) return;
+    assert.equal(env.getUser(1).level, 3);
+    assert.deepEqual(
+      res.newlyUnlockedThemes.map((theme) => theme.id),
+      ["dracula"],
+    );
   });
 
   it("reabrir e reconcluir a mesma tarefa NÃO paga XP/moedas e NÃO altera totalTasksCompleted", async () => {

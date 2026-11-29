@@ -104,4 +104,9 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 
 ### Temas
 
-- Hoje: `usuario.unlockedThemes` (String[]) e `currentTheme`; CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>` (emerald, cyberpunk, dracula); `Providers.tsx` com `ThemeProvider` e `ThemeSync`.
+- Catálogo único e puro em `src/lib/themes.ts`: `default` (nível 1), `dracula` (3), `emerald` (5), `cyberpunk` (8) e `gold` (12). A regra de desbloqueio é `level >= requiredLevel || unlockedThemes.includes(themeId)`; temas comprados antes da mudança continuam válidos.
+- `equipTheme` e `POST /api/loja/select-theme` aplicam a regra estrita no servidor, sem bypass administrativo. `POST /api/loja/buy-theme` retorna HTTP 410 sem acessar banco, moedas ou ledger, e `purchaseTheme` foi removido.
+- A Loja mostra tema ativo, botão de equipar ou bloqueio com `Lock`, nível exigido e níveis restantes. A prévia continua disponível para qualquer tema.
+- O servidor calcula `newlyUnlockedThemes` após XP de tarefa/conquista e o cliente apenas exibe o toast `Novo tema desbloqueado: <nome>` com ícone `Palette`.
+- `usuario.unlockedThemes` (String[]) e `currentTheme` persistem o acesso e a escolha. CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>`; `Providers.tsx` usa `ThemeProvider` e `ThemeSync`. Equipar `default` preserva o modo escuro; tema inválido cai para `default`.
+- O tema Dourado tem contraste validado por teste e overrides de botão restritos a `[data-theme="gold"], .theme-gold`, sem alterar os demais temas. Nenhuma migration foi necessária.

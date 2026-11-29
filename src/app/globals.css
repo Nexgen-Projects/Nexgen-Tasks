@@ -114,6 +114,48 @@
   --heatmap-protected: #38bdf8;
 }
 
+[data-theme="gold"],
+.theme-gold {
+  --primary: #d4a638;
+  --secondary: #d8b04a;
+  --background: #11100e;
+  --background-2: #191714;
+  --subbackground: #25221c;
+  --bgcard: #181613;
+  --text: #fff8e6;
+  --subText: #d8c69f;
+  --button: #7c4a03;
+  --buttonRed: #fb7185;
+  --taskcompleted: #3a2a12;
+  --foreground: #fff8e6;
+  --heatmap-0: #1a140b;
+  --heatmap-1: #4a3512;
+  --heatmap-2: #7c5a17;
+  --heatmap-3: #a36a0b;
+  --heatmap-4: #f5c451;
+  --heatmap-border: rgba(255, 248, 230, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
+[data-theme="gold"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="gold"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="gold"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="gold"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="gold"] .text-white[class*="bg-(--primary)"],
+.theme-gold .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-gold .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-gold .text-white[class*="bg-[var(--primary)]"],
+.theme-gold .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-gold .text-white[class*="bg-(--primary)"] {
+  background-color: var(--button);
+  background-image: none;
+}
+
+[data-theme="gold"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-gold .group:hover [class*="group-hover:bg-[var(--primary)]"] {
+  background-color: var(--button);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

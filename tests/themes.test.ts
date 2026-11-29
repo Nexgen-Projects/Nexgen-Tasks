@@ -1,0 +1,219 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  getNewlyUnlockedThemes,
+  isThemeUnlocked,
+  THEME_CATALOG,
+} from "../src/lib/themes.ts";
+
+function luminance(hex: string) {
+  const channels = hex
+    .replace("#", "")
+    .match(/../g)!
+    .map((channel) => Number.parseInt(channel, 16) / 255)
+    .map((channel) =>
+      channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4,
+    );
+
+  return (
+    0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  );
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const foregroundLuminance = luminance(foreground);
+  const backgroundLuminance = luminance(background);
+  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+  const darker = Math.min(foregroundLuminance, backgroundLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function readCssVariable(block: string, name: string) {
+  const match = block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"));
+  assert.ok(match, `Variável CSS --${name} ausente no tema Dourado`);
+  return match[1];
+}
+
+describe("catálogo de temas", () => {
+  it("contém os cinco temas com os níveis aprovados", () => {
+    assert.deepEqual(THEME_CATALOG, [
+      { id: "default", name: "Padrão", requiredLevel: 1 },
+      { id: "dracula", name: "Drácula", requiredLevel: 3 },
+      { id: "emerald", name: "Esmeralda", requiredLevel: 5 },
+      { id: "cyberpunk", name: "Cyberpunk", requiredLevel: 8 },
+      { id: "gold", name: "Dourado", requiredLevel: 12 },
+    ]);
+  });
+});
+
+describe("isThemeUnlocked", () => {
+  it("respeita o limite exato de nível", () => {
+    assert.equal(isThemeUnlocked("dracula", { level: 2, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("dracula", { level: 3, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("emerald", { level: 4, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("emerald", { level: 5, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("cyberpunk", { level: 7, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("cyberpunk", { level: 8, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("gold", { level: 11, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("gold", { level: 12, unlockedThemes: [] }), true);
+  });
+
+  it("mantém temas comprados antes da mudança mesmo abaixo do nível exigido", () => {
+    assert.equal(
+      isThemeUnlocked("dracula", { level: 1, unlockedThemes: ["dracula"] }),
+      true,
+    );
+    assert.equal(
+      isThemeUnlocked("gold", { level: 2, unlockedThemes: ["gold"] }),
+      true,
+    );
+  });
+
+  it("recusa temas inexistentes no catálogo", () => {
+    assert.equal(
+      isThemeUnlocked("tema-inexistente", { level: 99, unlockedThemes: [] }),
+      false,
+    );
+  });
+});
+
+describe("getNewlyUnlockedThemes", () => {
+  it("retorna os temas cujo nível foi alcançado na faixa", () => {
+    assert.deepEqual(
+      getNewlyUnlockedThemes(2, 3, []).map((theme) => theme.id),
+      ["dracula"],
+    );
+    assert.deepEqual(
+      getNewlyUnlockedThemes(4, 8, []).map((theme) => theme.id),
+      ["emerald", "cyberpunk"],
+    );
+  });
+
+  it("não notifica temas que já estavam desbloqueados", () => {
+    assert.deepEqual(
+      getNewlyUnlockedThemes(2, 8, ["dracula", "cyberpunk"]).map(
+        (theme) => theme.id,
+      ),
+      ["emerald"],
+    );
+  });
+
+  it("não retorna temas quando o nível não aumenta", () => {
+    assert.deepEqual(getNewlyUnlockedThemes(5, 5, []), []);
+    assert.deepEqual(getNewlyUnlockedThemes(8, 7, []), []);
+  });
+});
+
+describe("contraste do tema Dourado", () => {
+  it("atinge 5:1 para textos e 4,5:1 para o texto do botão", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const start = css.indexOf('[data-theme="gold"]');
+    const end = css.indexOf("@theme inline", start);
+    assert.ok(start >= 0 && end > start);
+    const block = css.slice(start, end);
+
+    assert.match(block, /\.theme-gold/);
+    const background = readCssVariable(block, "background");
+    const card = readCssVariable(block, "bgcard");
+    const subbackground = readCssVariable(block, "subbackground");
+    const text = readCssVariable(block, "text");
+    const subText = readCssVariable(block, "subText");
+    const primary = readCssVariable(block, "primary");
+    const secondary = readCssVariable(block, "secondary");
+    const button = readCssVariable(block, "button");
+
+    for (const foreground of [text, subText, primary, secondary]) {
+      for (const surface of [background, card, subbackground]) {
+        assert.ok(
+          contrastRatio(foreground, surface) >= 5,
+          `${foreground} sobre ${surface} precisa de pelo menos 5:1`,
+        );
+      }
+    }
+
+    assert.ok(
+      contrastRatio("#ffffff", button) >= 4.5,
+      `O texto branco sobre ${button} precisa de pelo menos 4,5:1`,
+    );
+  });
+
+  it("restringe o fundo escuro dos botões ao tema Dourado", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const start = css.indexOf('[data-theme="gold"]');
+    const end = css.indexOf("@theme inline", start);
+    assert.ok(start >= 0 && end > start);
+    const block = css.slice(start, end);
+
+    assert.match(block, /\[data-theme="gold"\] \.text-white/);
+    assert.match(block, /\.theme-gold \.text-white/);
+    assert.match(block, /background-color:\s*var\(--button\)/);
+    assert.match(block, /background-image:\s*none/);
+
+    const overrides = [...css.matchAll(/background-color:\s*var\(--button\)/g)];
+    assert.equal(overrides.length, 2);
+    for (const override of overrides) {
+      assert.ok(override.index! > start && override.index! < end);
+    }
+  });
+});
+
+describe("regras de servidor para temas", () => {
+  it("compra de tema retorna 410 sem acessar banco ou livro-razão", () => {
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/loja/buy-theme/route.ts"),
+      "utf8",
+    );
+
+    assert.match(source, /status:\s*410/);
+    assert.doesNotMatch(source, /prisma|debitCoins|creditCoins|coinTransaction/);
+  });
+
+  it("equipamento valida nível e temas legados sem bypass de admin", () => {
+    const actions = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/actions.ts"),
+      "utf8",
+    );
+    const selectTheme = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/loja/select-theme/route.ts"),
+      "utf8",
+    );
+    const equipTheme = actions.slice(
+      actions.indexOf("export async function equipTheme"),
+      actions.indexOf("export async function purchaseStreakFreeze"),
+    );
+
+    assert.match(equipTheme, /unlockedThemes: true, level: true/);
+    assert.match(equipTheme, /isThemeUnlocked\(theme, usuario\)/);
+    assert.doesNotMatch(equipTheme, /USER_ADMIN|admin_mode_enabled/);
+    assert.match(selectTheme, /unlockedThemes: true, level: true/);
+    assert.match(selectTheme, /isThemeUnlocked\(theme, usuario\)/);
+  });
+
+  it("remove a compra de temas e apresenta o desbloqueio por nível na loja", () => {
+    const actions = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/actions.ts"),
+      "utf8",
+    );
+    const shop = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/page.tsx"),
+      "utf8",
+    );
+
+    assert.doesNotMatch(actions, /purchaseTheme/);
+    assert.doesNotMatch(shop, /purchaseTheme|theme\.cost/);
+    assert.match(shop, /THEME_CATALOG/);
+    assert.match(shop, /isThemeUnlocked\(theme\.id, state\)/);
+    assert.match(shop, /Faltam \{levelsRemaining\}/);
+    assert.match(shop, /<Lock /);
+  });
+});

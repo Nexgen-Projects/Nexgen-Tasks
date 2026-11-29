@@ -145,3 +145,42 @@
    GROUP BY u.id_usuario, u.email, u.total_tasks_completed
    HAVING u.total_tasks_completed > COUNT(t.id_tarefa) FILTER (WHERE t.rewarded_at IS NOT NULL);
    ```
+
+---
+
+# Ajuste administrativo de moedas
+
+Use `scripts/admin-adjust-coins.ts` para créditos ou débitos manuais. O script grava o ajuste no livro-razão `coin_transaction` com `type = 'admin_adjust'` e atualiza `usuario.coins` na mesma transação.
+
+**Nunca ajuste saldo com SQL solto.** Alterar somente `usuario.coins` quebra a invariante entre o saldo em cache e a soma de `coin_transaction`.
+
+> **Atenção:** o `.env` local aponta para o banco de produção. Confira o `DATABASE_URL` antes de executar e não rode o script contra produção sem autorização explícita.
+
+## Dry-run (padrão)
+
+```bash
+npx tsx --env-file=.env scripts/admin-adjust-coins.ts \
+  --user 7 \
+  --amount 50 \
+  --reason "Correção autorizada de moedas" \
+  --key "admin:7:2026-11-29:correcao-1"
+```
+
+- `--amount` é um inteiro com sinal: positivo credita, negativo debita.
+- O dry-run mostra usuário, motivo, chave, saldo antes e saldo depois previsto, sem gravar nada.
+- Um débito que deixaria o saldo negativo é recusado.
+
+## Apply
+
+```bash
+npx tsx --env-file=.env scripts/admin-adjust-coins.ts \
+  --user 7 \
+  --amount 50 \
+  --reason "Correção autorizada de moedas" \
+  --key "admin:7:2026-11-29:correcao-1" \
+  --apply
+```
+
+- Reutilizar a mesma `--key` com os mesmos dados é idempotente: o ajuste não é gravado novamente.
+- Se a chave já existir com usuário, valor, motivo ou metadados diferentes, o script falha.
+- O débito administrativo não incrementa `usuario.total_coins_spent`, pois não é uma compra.

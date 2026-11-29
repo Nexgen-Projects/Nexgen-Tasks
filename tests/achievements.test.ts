@@ -30,6 +30,7 @@ function buildRawInputs(
     totalXpSpent: 0,
     peakOverdueTasks: 0,
     achievementsXpEnabled: true,
+    unlockedThemes: [],
     completedTasksTotal: 0,
     urgentCompletedCount: 0,
     completedTasksWithDate: [],
@@ -246,13 +247,15 @@ describe("Achievements Engine — Level & XP Chaining", () => {
       longestStreak: 14, // streak_14 dá +50 XP -> 125 XP -> nível 2!
     });
     const mem = createInMemorySyncStore({ rawInputs: raw });
-    const unlocked = await runAchievementSync(mem.store, 1);
+    const { unlockedAchievements: unlocked, newlyUnlockedThemes } =
+      await runAchievementSync(mem.store, 1);
 
     const codes = unlocked.map((a) => a.code);
     assert.ok(codes.includes("streak_14"));
     assert.ok(codes.includes("level_2"));
     assert.equal(mem.state.xpPoints, 125);
     assert.equal(mem.state.level, 2);
+    assert.deepEqual(newlyUnlockedThemes, []);
   });
 
   it("evaluates level_5, level_10 and level_25 directly", () => {
@@ -261,6 +264,34 @@ describe("Achievements Engine — Level & XP Chaining", () => {
     assert.equal(evaluateAchievementCode("level_5", m).unlocked, true);
     assert.equal(evaluateAchievementCode("level_10", m).unlocked, true);
     assert.equal(evaluateAchievementCode("level_25", m).unlocked, false);
+  });
+
+  it("returns themes unlocked by achievement XP without repeating legacy unlocks", async () => {
+    const mem = createInMemorySyncStore({
+      rawInputs: buildRawInputs({
+        level: 2,
+        xpPoints: 175,
+        longestStreak: 14,
+      }),
+    });
+    const result = await runAchievementSync(mem.store, 1);
+
+    assert.equal(mem.state.level, 3);
+    assert.deepEqual(
+      result.newlyUnlockedThemes.map((theme) => theme.id),
+      ["dracula"],
+    );
+
+    const legacyMem = createInMemorySyncStore({
+      rawInputs: buildRawInputs({
+        level: 2,
+        xpPoints: 175,
+        longestStreak: 14,
+        unlockedThemes: ["dracula"],
+      }),
+    });
+    const legacyResult = await runAchievementSync(legacyMem.store, 1);
+    assert.deepEqual(legacyResult.newlyUnlockedThemes, []);
   });
 });
 
@@ -432,8 +463,8 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
     const first = await runAchievementSync(mem.store, 1);
     const second = await runAchievementSync(mem.store, 1);
 
-    assert.equal(first.length, 2);
-    assert.equal(second.length, 0);
+    assert.equal(first.unlockedAchievements.length, 2);
+    assert.equal(second.unlockedAchievements.length, 0);
     assert.equal(mem.state.xpPoints, 10);
     assert.equal(mem.unlockedRows.size, 2);
     assert.equal(mem.getXpUpdateCount(), 1);
@@ -448,7 +479,7 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
 
     // Mesmo chamando com grantXp: true antes de o backfill habilitar a flag, XP permanece 0
     const preSync = await runAchievementSync(mem.store, 1, { grantXp: true });
-    assert.equal(preSync.length, 2);
+    assert.equal(preSync.unlockedAchievements.length, 2);
     assert.equal(mem.state.xpPoints, 0);
     assert.equal(mem.getXpUpdateCount(), 0);
 
@@ -461,8 +492,8 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
     });
     const b1 = await runAchievementSync(memBackfill.store, 1, { grantXp: false });
     const b2 = await runAchievementSync(memBackfill.store, 1, { grantXp: false });
-    assert.equal(b1.length, 2);
-    assert.equal(b2.length, 0);
+    assert.equal(b1.unlockedAchievements.length, 2);
+    assert.equal(b2.unlockedAchievements.length, 0);
     assert.equal(memBackfill.state.xpPoints, 0);
   });
 
@@ -477,7 +508,10 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
       runAchievementSync(memLocked.store, 1),
       runAchievementSync(memLocked.store, 1),
     ]);
-    assert.equal(resA1.length + resA2.length, 1);
+    assert.equal(
+      resA1.unlockedAchievements.length + resA2.unlockedAchievements.length,
+      1,
+    );
     assert.equal(memLocked.state.xpPoints, 10);
     assert.equal(memLocked.unlockedRows.size, 1);
 
@@ -492,7 +526,10 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
       runAchievementSync(memRace.store, 1),
       runAchievementSync(memRace.store, 1),
     ]);
-    assert.equal(resB1.length + resB2.length, 2);
+    assert.equal(
+      resB1.unlockedAchievements.length + resB2.unlockedAchievements.length,
+      2,
+    );
     assert.equal(memRace.state.xpPoints, 20);
     assert.equal(memRace.unlockedRows.size, 2);
   });

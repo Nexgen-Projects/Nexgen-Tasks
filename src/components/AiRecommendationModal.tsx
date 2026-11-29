@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { BrainCircuit, Clock3, RefreshCw, Sparkles, X } from "lucide-react";
 import { toast } from "react-toastify";
-import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import {
+  notifyUnlockedAchievements,
+  notifyUnlockedThemes,
+} from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import type { ThemeCatalogEntry } from "@/lib/themes";
 import type { RecommendationResponse } from "@/lib/recommendation";
 
 interface AiRecommendationModalProps {
@@ -60,6 +64,7 @@ export default function AiRecommendationModal({
     const result = (await response.json()) as RecommendationResponse & {
       error?: string;
       unlockedAchievements?: UnlockedAchievement[];
+      newlyUnlockedThemes?: ThemeCatalogEntry[];
     };
 
     setLoading(false);
@@ -74,6 +79,7 @@ export default function AiRecommendationModal({
     setRecommendation(result);
     setGeneratedAt(now.toISOString());
     notifyUnlockedAchievements(result.unlockedAchievements);
+    notifyUnlockedThemes(result.newlyUnlockedThemes);
     await onQuotaUpdated();
   }
 

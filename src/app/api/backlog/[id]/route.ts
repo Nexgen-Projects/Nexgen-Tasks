@@ -77,10 +77,13 @@ export async function PATCH(
       );
     }
 
-    const unlockedAchievements =
+    const { unlockedAchievements, newlyUnlockedThemes } =
       updatedGoal.status === "COMPLETED"
-        ? await syncAchievements(userId).catch(() => [])
-        : [];
+        ? await syncAchievements(userId).catch(() => ({
+            unlockedAchievements: [],
+            newlyUnlockedThemes: [],
+          }))
+        : { unlockedAchievements: [], newlyUnlockedThemes: [] };
 
     if (
       updatedGoal.status === "COMPLETED" &&
@@ -97,6 +100,7 @@ export async function PATCH(
       ...serializeBacklogGoal(updatedGoal),
       ...(coins !== undefined ? { coins } : {}),
       unlockedAchievements,
+      newlyUnlockedThemes,
     });
   } catch (error) {
     return NextResponse.json(

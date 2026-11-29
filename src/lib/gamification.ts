@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
+import { getNewlyUnlockedThemes, type ThemeCatalogEntry } from "@/lib/themes";
 import {
   COINS_PER_TASK,
   creditCoinsInTx,
@@ -25,6 +26,7 @@ export type TaskCompletionRewardResult = {
   stats: GamificationStats;
   xpEarned: number;
   coinsEarned: number;
+  newlyUnlockedThemes: ThemeCatalogEntry[];
 };
 
 function getDateKey(date: Date) {
@@ -85,6 +87,7 @@ export async function applyTaskCompletionRewardInTx(
       coins: true,
       lastActiveDay: true,
       xpMultiplierExpiresAt: true,
+      unlockedThemes: true,
     },
   });
 
@@ -195,6 +198,11 @@ export async function applyTaskCompletionRewardInTx(
     }),
     xpEarned: rewardXp,
     coinsEarned: Math.max(0, latestCoins - initialCoins),
+    newlyUnlockedThemes: getNewlyUnlockedThemes(
+      previousLevel,
+      nextLevel,
+      usuario.unlockedThemes,
+    ),
   };
 }
 

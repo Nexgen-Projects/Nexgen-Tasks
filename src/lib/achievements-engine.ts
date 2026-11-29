@@ -4,6 +4,10 @@ import type {
   AchievementRarity,
   UnlockedAchievement,
 } from "./achievements-catalog";
+import {
+  getNewlyUnlockedThemes,
+  type ThemeCatalogEntry,
+} from "./themes.ts";
 
 const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 const MS_PER_DAY = 86_400_000;
@@ -126,6 +130,7 @@ export type RawUserAchievementInputs = {
   totalXpSpent: number;
   peakOverdueTasks: number;
   achievementsXpEnabled: boolean;
+  unlockedThemes: string[];
   completedTasksTotal: number;
   urgentCompletedCount: number;
   completedTasksWithDate: Array<{
@@ -165,6 +170,7 @@ export type UserAchievementMetrics = {
   peakOverdueTasks: number;
   previousPeakOverdueTasks: number;
   achievementsXpEnabled: boolean;
+  unlockedThemes: string[];
   currentOverdueCount: number;
   pendingDueTodayOrOverdueCount: number;
   completedTodayCount: number;
@@ -309,6 +315,7 @@ export function computeMetricsFromRawData(
     peakOverdueTasks: effectivePeakOverdue,
     previousPeakOverdueTasks: input.peakOverdueTasks,
     achievementsXpEnabled: input.achievementsXpEnabled,
+    unlockedThemes: input.unlockedThemes,
     currentOverdueCount,
     pendingDueTodayOrOverdueCount,
     completedTodayCount,
@@ -506,11 +513,16 @@ export type AchievementSyncStore = {
   ) => Promise<T>;
 };
 
+export type AchievementSyncResult = {
+  unlockedAchievements: UnlockedAchievement[];
+  newlyUnlockedThemes: ThemeCatalogEntry[];
+};
+
 export async function runAchievementSync(
   store: AchievementSyncStore,
   userId: number,
   options: { grantXp?: boolean; now?: Date } = {},
-): Promise<UnlockedAchievement[]> {
+): Promise<AchievementSyncResult> {
   return store.withUserLock(userId, async (tx) => {
     const [metrics, catalog, alreadyUnlocked] = await Promise.all([
       tx.loadMetrics(userId),
@@ -518,7 +530,9 @@ export async function runAchievementSync(
       tx.getUnlockedAchievementIds(userId),
     ]);
 
-    if (!metrics) return [];
+    if (!metrics) {
+      return { unlockedAchievements: [], newlyUnlockedThemes: [] };
+    }
 
     if (
       tx.updatePeakOverdue &&
@@ -528,6 +542,7 @@ export async function runAchievementSync(
     }
 
     const unlockedResults: UnlockedAchievement[] = [];
+    const newlyUnlockedThemes: ThemeCatalogEntry[] = [];
     let workingMetrics = metrics;
 
     const envDisabled =
@@ -612,16 +627,26 @@ export async function runAchievementSync(
         totalXpReward,
       );
       const leveledUp = updatedUser.level > workingMetrics.level;
+      const themesFromLevelUp = getNewlyUnlockedThemes(
+        workingMetrics.level,
+        updatedUser.level,
+        workingMetrics.unlockedThemes,
+      );
+      newlyUnlockedThemes.push(...themesFromLevelUp);
 
       workingMetrics = {
         ...workingMetrics,
         xpPoints: updatedUser.xpPoints,
         level: updatedUser.level,
+        unlockedThemes: [
+          ...workingMetrics.unlockedThemes,
+          ...themesFromLevelUp.map((theme) => theme.id),
+        ],
       };
 
       if (!leveledUp) break;
     }
 
-    return unlockedResults;
+    return { unlockedAchievements: unlockedResults, newlyUnlockedThemes };
   });
 }

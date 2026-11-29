@@ -67,9 +67,12 @@ export async function POST(req: Request) {
     },
   });
 
-  const unlockedAchievements = await syncAchievements(id_usuario).catch(
-    () => [],
-  );
+  const { unlockedAchievements, newlyUnlockedThemes } = await syncAchievements(
+    id_usuario,
+  ).catch(() => ({
+    unlockedAchievements: [],
+    newlyUnlockedThemes: [],
+  }));
 
   return NextResponse.json(
     {
@@ -81,6 +84,7 @@ export async function POST(req: Request) {
       dueDate: tarefa.data_prazo?.toISOString() ?? null,
       order: tarefa.ordem,
       unlockedAchievements,
+      newlyUnlockedThemes,
     },
     { status: 201 },
   );
@@ -210,6 +214,7 @@ export async function PUT(req: Request) {
     coinsEarned: result.coinsEarned,
     gamification: result.gamification,
     unlockedAchievements: result.unlockedAchievements,
+    newlyUnlockedThemes: result.newlyUnlockedThemes,
   });
 }
 
@@ -225,9 +230,16 @@ export async function DELETE(req: Request) {
     where: { id_tarefa: Number(id), id_usuario },
   });
 
-  const unlockedAchievements = await syncAchievements(id_usuario).catch(
-    () => [],
-  );
+  const { unlockedAchievements, newlyUnlockedThemes } = await syncAchievements(
+    id_usuario,
+  ).catch(() => ({
+    unlockedAchievements: [],
+    newlyUnlockedThemes: [],
+  }));
 
-  return NextResponse.json({ success: true, unlockedAchievements });
+  return NextResponse.json({
+    success: true,
+    unlockedAchievements,
+    newlyUnlockedThemes,
+  });
 }

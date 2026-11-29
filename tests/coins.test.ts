@@ -13,6 +13,7 @@ import {
 } from "../src/lib/achievements-engine.ts";
 import {
   applyInitialCoinsGrantForUser,
+  applyAdminCoinAdjustmentWithStore,
   COINS_PER_BACKLOG,
   COINS_PER_LEVEL_UP,
   COINS_PER_TASK,
@@ -436,6 +437,7 @@ describe("regras de negócio — tarefas, semanais, multiplicador e level-up", (
       totalXpSpent: 0,
       peakOverdueTasks: 0,
       achievementsXpEnabled: true,
+      unlockedThemes: [],
       completedTasksTotal: 0,
       urgentCompletedCount: 0,
       completedTasksWithDate: [],
@@ -488,6 +490,116 @@ describe("retroativo inicial (grant-initial-coins)", () => {
     assert.equal(secondBalance, 360);
     assert.equal(users.get(7)?.coins, 360);
     assert.equal(ledger.length, 4);
+  });
+});
+
+describe("admin-adjust-coins", () => {
+  it("credita e debita com admin_adjust, preserva o ledger e é idempotente", async () => {
+    const { store, users, ledger } = createInMemoryCoinStore({
+      7: { coins: 100 },
+    });
+
+    const credit = await applyAdminCoinAdjustmentWithStore(store, {
+      userId: 7,
+      amount: 50,
+      reason: "Crédito de teste",
+      idempotencyKey: "admin:7:credit:1",
+    });
+    assert.deepEqual(credit, { before: 100, after: 150, applied: true });
+
+    const repeatedCredit = await applyAdminCoinAdjustmentWithStore(store, {
+      userId: 7,
+      amount: 50,
+      reason: "Crédito de teste",
+      idempotencyKey: "admin:7:credit:1",
+    });
+    assert.deepEqual(repeatedCredit, {
+      before: 150,
+      after: 150,
+      applied: false,
+    });
+
+    const debit = await applyAdminCoinAdjustmentWithStore(store, {
+      userId: 7,
+      amount: -30,
+      reason: "Débito de teste",
+      idempotencyKey: "admin:7:debit:1",
+    });
+    assert.deepEqual(debit, { before: 150, after: 120, applied: true });
+
+    assert.equal(users.get(7)?.coins, 120);
+    assert.equal(users.get(7)?.totalCoinsSpent, 0);
+    assert.equal(ledger.length, 2);
+    assert.deepEqual(
+      ledger.map((row) => ({
+        amount: row.amount,
+        type: row.type,
+        description: row.description,
+        idempotencyKey: row.idempotencyKey,
+      })),
+      [
+        {
+          amount: 50,
+          type: "admin_adjust",
+          description: "Crédito de teste",
+          idempotencyKey: "admin:7:credit:1",
+        },
+        {
+          amount: -30,
+          type: "admin_adjust",
+          description: "Débito de teste",
+          idempotencyKey: "admin:7:debit:1",
+        },
+      ],
+    );
+  });
+
+  it("recusa ajuste que deixaria saldo negativo sem gravar no ledger", async () => {
+    const { store, users, ledger } = createInMemoryCoinStore({
+      7: { coins: 100 },
+    });
+
+    await assert.rejects(
+      () =>
+        applyAdminCoinAdjustmentWithStore(store, {
+          userId: 7,
+          amount: -150,
+          reason: "Débito inválido",
+          idempotencyKey: "admin:7:debit:invalid",
+        }),
+      (error: unknown) =>
+        error instanceof InsufficientCoinsError &&
+        error.available === 100 &&
+        error.required === 150,
+    );
+
+    assert.equal(users.get(7)?.coins, 100);
+    assert.equal(ledger.length, 0);
+  });
+
+  it("recusa amount zero e payload inválido", async () => {
+    const { store, ledger } = createInMemoryCoinStore({
+      7: { coins: 100 },
+    });
+
+    await assert.rejects(() =>
+      applyAdminCoinAdjustmentWithStore(store, {
+        userId: 7,
+        amount: 0,
+        reason: "Ajuste inválido",
+        idempotencyKey: "admin:7:zero",
+      }),
+    );
+    await assert.rejects(() =>
+      applyAdminCoinAdjustmentWithStore(store, {
+        userId: 7,
+        amount: 10,
+        reason: " ",
+        idempotencyKey: "admin:7:empty-reason",
+      }),
+    );
+
+    assert.equal(ledger.length, 0);
   });
 });
 

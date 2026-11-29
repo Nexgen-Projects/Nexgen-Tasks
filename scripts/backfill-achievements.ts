@@ -42,6 +42,7 @@ async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
       totalXpSpent: true,
       peakOverdueTasks: true,
       achievementsXpEnabled: true,
+      unlockedThemes: true,
     },
   });
 
@@ -121,6 +122,7 @@ async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
     totalXpSpent: usuario.totalXpSpent,
     peakOverdueTasks: usuario.peakOverdueTasks,
     achievementsXpEnabled: usuario.achievementsXpEnabled,
+    unlockedThemes: usuario.unlockedThemes,
     completedTasksTotal,
     urgentCompletedCount,
     completedTasksWithDate,
