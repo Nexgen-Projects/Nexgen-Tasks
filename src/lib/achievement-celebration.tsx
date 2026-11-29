@@ -1,8 +1,36 @@
 "use client";
 
-import { Trophy } from "lucide-react";
+import { Coins, Star, Trophy } from "lucide-react";
 import { toast } from "react-toastify";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+
+function RewardSummary({
+  xpReward,
+  coinReward,
+}: {
+  xpReward: number;
+  coinReward: number;
+}) {
+  if (xpReward <= 0 && coinReward <= 0) return null;
+
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-90">
+      {xpReward > 0 && (
+        <span className="inline-flex items-center gap-1">
+          <Star className="h-3.5 w-3.5 text-yellow-400" aria-hidden />
+          +{xpReward} XP
+        </span>
+      )}
+      {xpReward > 0 && coinReward > 0 && <span aria-hidden>·</span>}
+      {coinReward > 0 && (
+        <span className="inline-flex items-center gap-1">
+          <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden />
+          +{coinReward} moedas
+        </span>
+      )}
+    </span>
+  );
+}
 
 /**
  * Exibe notificações de conquistas desbloqueadas e atualiza o selo na Sidebar.
@@ -22,9 +50,17 @@ export function notifyUnlockedAchievements(
       (sum, item) => sum + (item.xpReward > 0 ? item.xpReward : 0),
       0,
     );
-    const bonusLabel = totalBonusXp > 0 ? ` (+${totalBonusXp} XP)` : "";
+    const totalBonusCoins = achievements.reduce(
+      (sum, item) => sum + ((item.coinReward ?? 0) > 0 ? item.coinReward : 0),
+      0,
+    );
     toast.info(
-      `${achievements.length} conquistas desbloqueadas!${bonusLabel} Veja em Conquistas.`,
+      <div className="flex flex-col">
+        <span>
+          {achievements.length} conquistas desbloqueadas! Veja em Conquistas.
+        </span>
+        <RewardSummary xpReward={totalBonusXp} coinReward={totalBonusCoins} />
+      </div>,
       { icon },
     );
     return;
@@ -32,7 +68,15 @@ export function notifyUnlockedAchievements(
 
   for (const achievement of achievements) {
     const label = achievement.name ?? achievement.title;
-    const bonus = achievement.xpReward > 0 ? ` (+${achievement.xpReward} XP)` : "";
-    toast.info(`Conquista desbloqueada: ${label}${bonus}`, { icon });
+    const xpReward = achievement.xpReward > 0 ? achievement.xpReward : 0;
+    const coinReward =
+      (achievement.coinReward ?? 0) > 0 ? achievement.coinReward : 0;
+    toast.info(
+      <div className="flex flex-col">
+        <span>Conquista desbloqueada: {label}</span>
+        <RewardSummary xpReward={xpReward} coinReward={coinReward} />
+      </div>,
+      { icon },
+    );
   }
 }

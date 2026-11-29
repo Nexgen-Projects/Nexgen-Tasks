@@ -25,6 +25,7 @@ export async function GET() {
       longestStreak: true,
       xpPoints: true,
       level: true,
+      coins: true,
       streakShields: true,
       streakFrozenUntil: true,
       xpMultiplierExpiresAt: true,
@@ -60,6 +61,7 @@ export async function GET() {
 
   return NextResponse.json({
     ...buildGamificationStats(usuario),
+    coins: usuario.coins,
     streakShields: usuario.streakShields,
     streakFrozenUntil: usuario.streakFrozenUntil,
     xpMultiplierExpiresAt: usuario.xpMultiplierExpiresAt,

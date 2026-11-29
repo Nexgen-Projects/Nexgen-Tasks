@@ -1,84 +1,178 @@
 ﻿import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
+import {
+  debitCoinsInTx,
+  InsufficientCoinsError,
+  isValidUuid,
+} from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
 
-export async function POST() {
+export async function POST(req: Request) {
   const id_usuario = await getUsuarioId();
   if (!id_usuario) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const usuario = await prisma.usuario.findUnique({
-    where: { id_usuario },
-    select: {
-      xpPoints: true,
-      level: true,
-      xpMultiplierExpiresAt: true,
-      role: true,
-    },
-  });
+  let purchaseUuid: unknown;
+  try {
+    const body = await req.json();
+    purchaseUuid = body?.purchaseUuid;
+  } catch {
+    purchaseUuid = undefined;
+  }
 
-  if (!usuario) {
+  if (!isValidUuid(purchaseUuid)) {
     return NextResponse.json(
-      { error: "Usuário não encontrado" },
-      { status: 404 },
+      { error: "purchaseUuid inválido ou ausente" },
+      { status: 400 },
     );
   }
 
   const adminModeCookie =
     (await cookies()).get("admin_mode_enabled")?.value === "true";
-  const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
-
-  if (!isAdmin && usuario.level < 2) {
-    return NextResponse.json({ error: "Requer nível 2" }, { status: 400 });
-  }
 
   const cost = 300;
-  if (!isAdmin && usuario.xpPoints < cost) {
-    return NextResponse.json({ error: "XP insuficiente" }, { status: 400 });
-  }
+  const idempotencyKey = `purchase:${id_usuario}:reward-multiplier:${purchaseUuid}`;
 
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  try {
+    const txResult = await prisma.$transaction(async (tx) => {
+      const usuario = await tx.usuario.findUnique({
+        where: { id_usuario },
+        select: {
+          coins: true,
+          xpPoints: true,
+          level: true,
+          xpMultiplierExpiresAt: true,
+          role: true,
+        },
+      });
 
-  const shouldTrackPurchase = !isAdmin && cost > 0;
-  const updatedUsuario = await prisma.usuario.update({
-    where: { id_usuario },
-    data: {
-      xpPoints: isAdmin ? usuario.xpPoints : usuario.xpPoints - cost,
-      xpMultiplierExpiresAt: expiresAt,
-      ...(shouldTrackPurchase
-        ? {
+      if (!usuario) return { notFound: true as const };
+
+      const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
+
+      if (!isAdmin && usuario.level < 2) {
+        return { levelTooLow: true as const };
+      }
+
+      if (!isAdmin) {
+        const existingTx = await tx.coinTransaction.findUnique({
+          where: { idempotencyKey },
+          select: { id: true },
+        });
+        if (existingTx) {
+          return {
+            notFound: false as const,
+            levelTooLow: false as const,
+            coins: usuario.coins,
+            xpPoints: usuario.xpPoints,
+            level: usuario.level,
+            xpMultiplierExpiresAt: usuario.xpMultiplierExpiresAt,
+          };
+        }
+
+        const newBalance = await debitCoinsInTx(
+          tx,
+          id_usuario,
+          cost,
+          idempotencyKey,
+          {
+            referenceType: "shop_item",
+            referenceId: "reward-multiplier",
+            description: "Compra: Multiplicador de recompensas",
+          },
+        );
+
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const updated = await tx.usuario.update({
+          where: { id_usuario },
+          data: {
+            xpMultiplierExpiresAt: expiresAt,
             totalShopPurchases: { increment: 1 },
-            totalXpSpent: { increment: cost },
-          }
-        : {}),
-    },
-    select: { xpPoints: true, level: true, xpMultiplierExpiresAt: true },
-  });
+          },
+          select: { xpPoints: true, level: true, xpMultiplierExpiresAt: true },
+        });
 
-  const unlockedAchievements = await syncAchievements(id_usuario).catch(
-    () => [],
-  );
-  let finalXpPoints = updatedUsuario.xpPoints;
-  let finalLevel = updatedUsuario.level;
-  if (unlockedAchievements.some((a) => a.xpReward > 0)) {
-    const fresh = await prisma.usuario.findUnique({
-      where: { id_usuario },
-      select: { xpPoints: true, level: true },
+        return {
+          notFound: false as const,
+          levelTooLow: false as const,
+          coins: newBalance,
+          xpPoints: updated.xpPoints,
+          level: updated.level,
+          xpMultiplierExpiresAt: updated.xpMultiplierExpiresAt,
+        };
+      }
+
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const updated = await tx.usuario.update({
+        where: { id_usuario },
+        data: { xpMultiplierExpiresAt: expiresAt },
+        select: {
+          coins: true,
+          xpPoints: true,
+          level: true,
+          xpMultiplierExpiresAt: true,
+        },
+      });
+
+      return {
+        notFound: false as const,
+        levelTooLow: false as const,
+        ...updated,
+      };
     });
-    if (fresh) {
-      finalXpPoints = fresh.xpPoints;
-      finalLevel = fresh.level;
-    }
-  }
 
-  return NextResponse.json({
-    success: true,
-    xpPoints: finalXpPoints,
-    level: finalLevel,
-    xpMultiplierExpiresAt: updatedUsuario.xpMultiplierExpiresAt,
-    unlockedAchievements,
-  });
+    if (txResult.notFound) {
+      return NextResponse.json(
+        { error: "Usuário não encontrado" },
+        { status: 404 },
+      );
+    }
+
+    if (txResult.levelTooLow) {
+      return NextResponse.json({ error: "Requer nível 2" }, { status: 400 });
+    }
+
+    const unlockedAchievements = await syncAchievements(id_usuario).catch(
+      () => [],
+    );
+
+    let finalCoins = txResult.coins;
+    let finalXpPoints = txResult.xpPoints;
+    let finalLevel = txResult.level;
+    if (
+      unlockedAchievements.some(
+        (a) => a.xpReward > 0 || a.coinReward > 0,
+      )
+    ) {
+      const fresh = await prisma.usuario.findUnique({
+        where: { id_usuario },
+        select: { coins: true, xpPoints: true, level: true },
+      });
+      if (fresh) {
+        finalCoins = fresh.coins;
+        finalXpPoints = fresh.xpPoints;
+        finalLevel = fresh.level;
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      coins: finalCoins,
+      xpPoints: finalXpPoints,
+      level: finalLevel,
+      xpMultiplierExpiresAt: txResult.xpMultiplierExpiresAt,
+      unlockedAchievements,
+    });
+  } catch (error) {
+    if (error instanceof InsufficientCoinsError) {
+      return NextResponse.json(
+        { error: "Moedas insuficientes" },
+        { status: 400 },
+      );
+    }
+    throw error;
+  }
 }

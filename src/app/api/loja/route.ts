@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
+import {
+  debitCoinsInTx,
+  InsufficientCoinsError,
+  isValidUuid,
+} from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -10,67 +15,133 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const { item } = await req.json();
+  const { item, purchaseUuid } = await req.json();
 
   if (item !== "streak-shield") {
     return NextResponse.json({ error: "Item inválido" }, { status: 400 });
   }
 
-  const usuario = await prisma.usuario.findUnique({
-    where: { id_usuario },
-    select: { xpPoints: true, streakShields: true, role: true },
-  });
-
-  if (!usuario) {
+  if (!isValidUuid(purchaseUuid)) {
     return NextResponse.json(
-      { error: "Usuário não encontrado" },
-      { status: 404 },
+      { error: "purchaseUuid inválido ou ausente" },
+      { status: 400 },
     );
   }
 
   const adminModeCookie =
     (await cookies()).get("admin_mode_enabled")?.value === "true";
-  const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
 
   const cost = 500;
+  const idempotencyKey = `purchase:${id_usuario}:${item}:${purchaseUuid}`;
 
-  if (!isAdmin && usuario.xpPoints < cost) {
-    return NextResponse.json({ error: "XP insuficiente" }, { status: 400 });
-  }
+  try {
+    const txResult = await prisma.$transaction(async (tx) => {
+      const usuario = await tx.usuario.findUnique({
+        where: { id_usuario },
+        select: { coins: true, xpPoints: true, streakShields: true, role: true },
+      });
 
-  const shouldTrackPurchase = !isAdmin && cost > 0;
-  const updatedUsuario = await prisma.usuario.update({
-    where: { id_usuario },
-    data: {
-      xpPoints: isAdmin ? usuario.xpPoints : usuario.xpPoints - cost,
-      streakShields: usuario.streakShields + 1,
-      ...(shouldTrackPurchase
-        ? {
+      if (!usuario) {
+        return null;
+      }
+
+      const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
+
+      if (!isAdmin) {
+        const existingTx = await tx.coinTransaction.findUnique({
+          where: { idempotencyKey },
+          select: { id: true },
+        });
+        if (existingTx) {
+          return {
+            coins: usuario.coins,
+            xpPoints: usuario.xpPoints,
+            streakShields: usuario.streakShields,
+          };
+        }
+
+        const newBalance = await debitCoinsInTx(
+          tx,
+          id_usuario,
+          cost,
+          idempotencyKey,
+          {
+            referenceType: "shop_item",
+            referenceId: item,
+            description: "Compra: Escudo de Streak",
+          },
+        );
+
+        const updated = await tx.usuario.update({
+          where: { id_usuario },
+          data: {
+            streakShields: { increment: 1 },
             totalShopPurchases: { increment: 1 },
-            totalXpSpent: { increment: cost },
-          }
-        : {}),
-    },
-    select: { xpPoints: true, streakShields: true },
-  });
+          },
+          select: { xpPoints: true, streakShields: true },
+        });
 
-  const unlockedAchievements = await syncAchievements(id_usuario).catch(
-    () => [],
-  );
-  let finalXpPoints = updatedUsuario.xpPoints;
-  if (unlockedAchievements.some((a) => a.xpReward > 0)) {
-    const fresh = await prisma.usuario.findUnique({
-      where: { id_usuario },
-      select: { xpPoints: true },
+        return {
+          coins: newBalance,
+          xpPoints: updated.xpPoints,
+          streakShields: updated.streakShields,
+        };
+      }
+
+      const updated = await tx.usuario.update({
+        where: { id_usuario },
+        data: {
+          streakShields: { increment: 1 },
+        },
+        select: { coins: true, xpPoints: true, streakShields: true },
+      });
+
+      return updated;
     });
-    if (fresh) finalXpPoints = fresh.xpPoints;
-  }
 
-  return NextResponse.json({
-    success: true,
-    item,
-    xpPoints: finalXpPoints,
-    streakShields: updatedUsuario.streakShields,
-    unlockedAchievements,
-  });
+    if (!txResult) {
+      return NextResponse.json(
+        { error: "Usuário não encontrado" },
+        { status: 404 },
+      );
+    }
+
+    const unlockedAchievements = await syncAchievements(id_usuario).catch(
+      () => [],
+    );
+
+    let finalCoins = txResult.coins;
+    let finalXpPoints = txResult.xpPoints;
+    if (
+      unlockedAchievements.some(
+        (a) => a.xpReward > 0 || a.coinReward > 0,
+      )
+    ) {
+      const fresh = await prisma.usuario.findUnique({
+        where: { id_usuario },
+        select: { coins: true, xpPoints: true },
+      });
+      if (fresh) {
+        finalCoins = fresh.coins;
+        finalXpPoints = fresh.xpPoints;
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      item,
+      coins: finalCoins,
+      xpPoints: finalXpPoints,
+      streakShields: txResult.streakShields,
+      unlockedAchievements,
+    });
+  } catch (error) {
+    if (error instanceof InsufficientCoinsError) {
+      return NextResponse.json(
+        { error: "Moedas insuficientes" },
+        { status: 400 },
+      );
+    }
+    throw error;
+  }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame } from "lucide-react";
+import { Coins, Flame } from "lucide-react";
 import type { GamificationStats } from "@/lib/gamification";
 
 type Props = {
@@ -53,19 +53,27 @@ export default function GamificationProgress({ stats: externalStats }: Props) {
 
   return (
     <div className="mt-4 space-y-3 border-t border-[var(--subbackground)] pt-4">
-      <div className="flex items-center gap-2">
-        <Flame
-          className={`h-4 w-4 ${
-            hasStreak ? "text-orange-500" : "text-[var(--subText)] opacity-40"
-          }`}
-        />
-        <span
-          className={`text-xs font-semibold ${
-            hasStreak ? "text-[var(--text)]" : "text-[var(--subText)]"
-          }`}
-        >
-          {hasStreak ? `${stats.streakCount} ${stats.streakCount === 1 ? "dia" : "dias"}` : "0 dias"}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Flame
+            className={`h-4 w-4 ${
+              hasStreak ? "text-orange-500" : "text-[var(--subText)] opacity-40"
+            }`}
+            aria-hidden
+          />
+          <span
+            className={`text-xs font-semibold ${
+              hasStreak ? "text-[var(--text)]" : "text-[var(--subText)]"
+            }`}
+          >
+            {hasStreak ? `${stats.streakCount} ${stats.streakCount === 1 ? "dia" : "dias"}` : "0 dias"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+          <Coins className="h-4 w-4 text-amber-500" aria-hidden />
+          <span>{stats.coins ?? 0} moedas</span>
+        </div>
       </div>
 
       <div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BrainCircuit,
+  Coins,
   Eye,
   Menu,
   Shield,
@@ -32,7 +33,7 @@ const SHOP_ITEM_COST = 500;
 type ThemeKey = "default" | "emerald" | "cyberpunk" | "dracula";
 
 interface UserShopState {
-  xpPoints: number;
+  coins: number;
   streakShields: number;
   level: number;
   streakFrozenUntil: string | null;
@@ -46,12 +47,12 @@ interface UserShopState {
 async function fetchShopState() {
   const res = await fetch("/api/gamification");
   if (!res.ok) {
-    throw new Error("Falha ao carregar o saldo de XP");
+    throw new Error("Falha ao carregar o saldo de moedas");
   }
 
   const data = await res.json();
   return {
-    xpPoints: Number(data.xpPoints ?? 0),
+    coins: Number(data.coins ?? 0),
     streakShields: Number(data.streakShields ?? 0),
     level: Number(data.level ?? 1),
     streakFrozenUntil: data.streakFrozenUntil ?? null,
@@ -67,11 +68,22 @@ async function fetchShopState() {
   } as UserShopState;
 }
 
-async function buyShieldAction() {
+async function syncSidebarStats() {
+  try {
+    const res = await fetch("/api/gamification");
+    if (!res.ok) return;
+    const data = await res.json();
+    window.dispatchEvent(new CustomEvent("gamification:update", { detail: data }));
+  } catch {
+    // ignore
+  }
+}
+
+async function buyShieldAction(purchaseUuid: string) {
   const res = await fetch("/api/loja", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ item: "streak-shield" }),
+    body: JSON.stringify({ item: "streak-shield", purchaseUuid }),
   });
 
   const data = await res.json();
@@ -82,15 +94,17 @@ async function buyShieldAction() {
   return data as {
     success: true;
     item: string;
-    xpPoints: number;
+    coins: number;
     streakShields: number;
     unlockedAchievements?: UnlockedAchievement[];
   };
 }
 
-async function buyXpMultiplierAction() {
+async function buyXpMultiplierAction(purchaseUuid: string) {
   const res = await fetch("/api/loja/buy-xp-multiplier", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ purchaseUuid }),
   });
 
   const data = await res.json();
@@ -100,7 +114,7 @@ async function buyXpMultiplierAction() {
 
   return data as {
     success: true;
-    xpPoints: number;
+    coins: number;
     level: number;
     xpMultiplierExpiresAt: string | null;
     unlockedAchievements?: UnlockedAchievement[];
@@ -111,7 +125,7 @@ export default function LojaPage() {
   const router = useRouter();
   const { setTheme } = useTheme();
   const [state, setState] = useState<UserShopState>({
-    xpPoints: 0,
+    coins: 0,
     streakShields: 0,
     level: 1,
     streakFrozenUntil: null,
@@ -160,21 +174,23 @@ export default function LojaPage() {
   const previewThemeClass = previewTheme ? `theme-${previewTheme}` : "";
 
   async function handleBuyShield() {
-    if (!state.isAdmin && state.xpPoints < SHOP_ITEM_COST) {
-      toast.error("Você não tem XP suficiente para este item");
+    if (!state.isAdmin && state.coins < SHOP_ITEM_COST) {
+      toast.error("Você não tem moedas suficientes para este item");
       return;
     }
 
     setBuying(true);
     try {
-      const result = await buyShieldAction();
+      const purchaseUuid = crypto.randomUUID();
+      const result = await buyShieldAction(purchaseUuid);
       setState((prev) => ({
         ...prev,
-        xpPoints: result.xpPoints ?? prev.xpPoints,
+        coins: result.coins ?? prev.coins,
         streakShields: result.streakShields ?? prev.streakShields,
       }));
       toast.success("Escudo de Streak comprado com sucesso!");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      void syncSidebarStats();
       router.refresh();
     } catch (error) {
       toast.error(
@@ -193,16 +209,18 @@ export default function LojaPage() {
 
     setBuyingMultiplier(true);
     try {
-      const result = await buyXpMultiplierAction();
+      const purchaseUuid = crypto.randomUUID();
+      const result = await buyXpMultiplierAction(purchaseUuid);
       setState((prev) => ({
         ...prev,
-        xpPoints: result.xpPoints ?? prev.xpPoints,
+        coins: result.coins ?? prev.coins,
         level: result.level ?? prev.level,
         xpMultiplierExpiresAt:
           result.xpMultiplierExpiresAt ?? prev.xpMultiplierExpiresAt,
       }));
-      toast.success("Multiplicador de XP ativado por 24 horas");
+      toast.success("Multiplicador de recompensas ativado por 24 horas");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      void syncSidebarStats();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao ativar multiplicador",
@@ -231,20 +249,22 @@ export default function LojaPage() {
 
     setBuyingTheme(true);
     try {
-      const result = await purchaseTheme(theme);
+      const purchaseUuid = crypto.randomUUID();
+      const result = await purchaseTheme(theme, purchaseUuid);
       if (!result.success) {
         throw new Error(result.error);
       }
 
       setState((prev) => ({
         ...prev,
-        xpPoints: result.xpPoints ?? prev.xpPoints,
+        coins: result.coins ?? prev.coins,
         unlockedThemes: result.unlockedThemes ?? prev.unlockedThemes,
         currentTheme: result.currentTheme ?? prev.currentTheme,
       }));
       setTheme(theme === "default" ? "light" : theme);
       toast.success(`Tema ${themeLabel(theme)} comprado e equipado`);
       notifyUnlockedAchievements(result.unlockedAchievements);
+      void syncSidebarStats();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao comprar tema",
@@ -257,19 +277,21 @@ export default function LojaPage() {
   async function handleBuyFreeze() {
     setBuyingFreeze(true);
     try {
-      const result = await purchaseStreakFreeze();
+      const purchaseUuid = crypto.randomUUID();
+      const result = await purchaseStreakFreeze(purchaseUuid);
       if (!result.success) {
         throw new Error(result.error);
       }
       setState((prev) => ({
         ...prev,
-        xpPoints: result.xpPoints ?? prev.xpPoints,
+        coins: result.coins ?? prev.coins,
         streakFrozenUntil: result.streakFrozenUntil
           ? new Date(result.streakFrozenUntil).toISOString()
           : null,
       }));
       toast.success("Congelador de Streak ativado por 7 dias");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      void syncSidebarStats();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao ativar congelador",
@@ -282,18 +304,20 @@ export default function LojaPage() {
   async function handleBuyAdvancedAi() {
     setBuyingAdvancedAi(true);
     try {
-      const result = await purchaseAdvancedAi();
+      const purchaseUuid = crypto.randomUUID();
+      const result = await purchaseAdvancedAi(purchaseUuid);
       if (!result.success) {
         throw new Error(result.error);
       }
       setState((prev) => ({
         ...prev,
-        xpPoints: result.xpPoints ?? prev.xpPoints,
+        coins: result.coins ?? prev.coins,
         purchasedAiQueries:
           result.purchasedAiQueries ?? prev.purchasedAiQueries,
       }));
       toast.success("Análise Avançada da IA liberada");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      void syncSidebarStats();
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -427,18 +451,24 @@ export default function LojaPage() {
 
         <Sidebar isOpen={showSidebar} onClose={() => setShowSidebar(false)} />
         <main className="mx-auto flex flex-col gap-6 max-w-[1600px] px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-(--text)">Loja</h1>
               <p className="text-sm text-(--subText)">
-                Compre itens e upgrades com XP
+                Compre itens e upgrades com moedas
               </p>
             </div>
-            {state.isAdmin && (
-              <div className="rounded-full bg-gradient-to-r from-purple-600 to-pink-500/90 px-3 py-1 text-xs font-semibold text-white">
-                [ TESTES INTERNOS ]
+            <div className="flex items-center gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) bg-(--bgcard) px-4 py-1.5 text-sm font-semibold text-(--text) shadow-sm">
+                <Coins className="h-4 w-4 text-amber-500" aria-hidden />
+                <span>Saldo: {state.coins} moedas</span>
               </div>
-            )}
+              {state.isAdmin && (
+                <div className="rounded-full bg-gradient-to-r from-purple-600 to-pink-500/90 px-3 py-1 text-xs font-semibold text-white">
+                  [ TESTES INTERNOS ]
+                </div>
+              )}
+            </div>
           </div>
           <section className="grid gap-4 lg:grid-cols-3">
             <article className="rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
@@ -466,7 +496,7 @@ export default function LojaPage() {
                 disabled={
                   buying ||
                   loading ||
-                  (!state.isAdmin && state.xpPoints < SHOP_ITEM_COST)
+                  (!state.isAdmin && state.coins < SHOP_ITEM_COST)
                 }
                 className="mt-5 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -474,7 +504,7 @@ export default function LojaPage() {
                   ? "Comprando..."
                   : state.isAdmin
                     ? `Resgatar (Admin)`
-                    : `Comprar por ${SHOP_ITEM_COST} XP`}
+                    : `Comprar por ${SHOP_ITEM_COST} moedas`}
               </button>
             </article>
 
@@ -498,13 +528,13 @@ export default function LojaPage() {
                 </span>
               </div>
               <h2 className="mt-4 text-xl font-bold text-(--text)">
-                Multiplicador XP
+                Multiplicador de recompensas
               </h2>
               <p className="mt-2 text-sm leading-6 text-(--subText)">
-                Dobre a recompensa padrão de cada tarefa concluída por 24 horas.
+                Dobre o XP e as moedas de cada tarefa concluída por 24 horas.
               </p>
               <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                <p>Preço: 300 XP • Requer nível 2.</p>
+                <p>Preço: 300 moedas • Requer nível 2.</p>
                 {isXpMultiplierActive && (
                   <p className="mt-1 text-amber-400">
                     Ativo até{" "}
@@ -520,7 +550,7 @@ export default function LojaPage() {
                   buyingMultiplier ||
                   loading ||
                   (!state.isAdmin && state.level < 2) ||
-                  (!state.isAdmin && state.xpPoints < 300)
+                  (!state.isAdmin && state.coins < 300)
                 }
                 className="mt-5 w-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -528,7 +558,7 @@ export default function LojaPage() {
                   ? "Ativando..."
                   : state.isAdmin
                     ? "Ativar (Admin)"
-                    : "Comprar por 300 XP"}
+                    : "Comprar por 300 moedas"}
               </button>
             </article>
 
@@ -556,7 +586,7 @@ export default function LojaPage() {
               </p>
               <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
                 <p>
-                  Preço: 800 XP • Ativa até{" "}
+                  Preço: 800 moedas • Ativa até{" "}
                   {isStreakFrozen
                     ? new Date(state.streakFrozenUntil!).toLocaleDateString(
                         "pt-BR",
@@ -570,7 +600,7 @@ export default function LojaPage() {
                 disabled={
                   buyingFreeze ||
                   loading ||
-                  (!state.isAdmin && state.xpPoints < 800)
+                  (!state.isAdmin && state.coins < 800)
                 }
                 className="mt-5 w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -578,7 +608,7 @@ export default function LojaPage() {
                   ? "Ativando..."
                   : state.isAdmin
                     ? "Ativar (Admin)"
-                    : "Comprar por 800 XP"}
+                    : "Comprar por 800 moedas"}
               </button>
             </article>
           </section>
@@ -615,7 +645,7 @@ export default function LojaPage() {
                   </p>
                   <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
                     <p>
-                      Preço: {theme.cost} XP • {theme.type}
+                      Preço: {theme.cost} moedas • {theme.type}
                     </p>
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2">
@@ -632,7 +662,7 @@ export default function LojaPage() {
                       disabled={
                         buyingTheme ||
                         loading ||
-                        (!state.isAdmin && state.xpPoints < theme.cost)
+                        (!unlocked && !state.isAdmin && state.coins < theme.cost)
                       }
                       className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
                     >
@@ -644,7 +674,7 @@ export default function LojaPage() {
                             : "Equipar"
                           : state.isAdmin
                             ? `Resgatar (Admin)`
-                            : `Comprar (${theme.cost} XP)`}
+                            : `Comprar (${theme.cost} moedas)`}
                     </button>
                   </div>
                 </article>
@@ -672,7 +702,7 @@ export default function LojaPage() {
             </p>
             <div className="mt-4 flex items-center justify-between rounded-2xl bg-(--subbackground) px-4 py-3 text-sm text-(--subText)">
               <span>
-                Preço: 150 XP • Consultas extras: {state.purchasedAiQueries}
+                Preço: 150 moedas • Consultas extras: {state.purchasedAiQueries}
               </span>
               <span>
                 {state.purchasedAiQueries > 0 ? "Ativo" : "Disponível"}
@@ -684,7 +714,7 @@ export default function LojaPage() {
               disabled={
                 buyingAdvancedAi ||
                 loading ||
-                (!state.isAdmin && state.xpPoints < 150)
+                (!state.isAdmin && state.coins < 150)
               }
               className="mt-5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -692,7 +722,7 @@ export default function LojaPage() {
                 ? "Processando..."
                 : state.isAdmin
                   ? "Resgatar (Admin)"
-                  : "Comprar (150 XP)"}
+                  : "Comprar (150 moedas)"}
             </button>
           </section>
         </main>
