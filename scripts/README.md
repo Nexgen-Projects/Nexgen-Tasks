@@ -102,3 +102,46 @@
 
 7. **Merge e Deploy imediato**
    - Faça o merge do PR para `main` e publique a nova versão imediatamente em seguida.
+
+---
+
+# Runbook — Recompensa única por tarefa (`fix/task-reward-once`)
+
+## Ordem obrigatória de deploy
+
+1. **Backup (`pg_dump`)**
+   ```bash
+   pg_dump "$DATABASE_URL" -Fc -f "backup_pre_task_reward_once_$(date +%Y%m%d_%H%M%S).dump"
+   ```
+
+2. **Aplicar Migration (estrutural + backfill inicial)**
+   Aplique `prisma/migrations/20261130_task_reward_once.sql`:
+   - Adiciona `tarefa.rewarded_at TIMESTAMP(3) NULL` (`IF NOT EXISTS`).
+   - Executa o backfill inicial marcando `rewarded_at = COALESCE(data_conclusao, NOW())` nas tarefas já com `estado_tarefa = 'Finalizada'`.
+
+3. **Merge e Deploy imediato**
+   - Faça o merge do PR para `main` e publique a nova versão em seguida.
+
+4. **Backfill pós-deploy (idempotente)**
+   Rode novamente o comando SQL abaixo para cobrir qualquer tarefa concluída na janela entre a migration (passo 2) e o deploy concluído (passo 3):
+   ```sql
+   UPDATE tarefa
+   SET rewarded_at = COALESCE(data_conclusao, NOW())
+   WHERE estado_tarefa = 'Finalizada'
+     AND rewarded_at IS NULL;
+   ```
+
+5. **Diagnóstico read-only de `total_tasks_completed` (apenas reporte, NÃO corrigir histórico)**
+   Execute a query abaixo para verificar se algum usuário possui `total_tasks_completed` maior que a quantidade atual de tarefas com `rewarded_at IS NOT NULL` (indício de reconclusões antigas ou exclusão de tarefas já concluídas):
+   ```sql
+   SELECT
+     u.id_usuario,
+     u.email,
+     u.total_tasks_completed,
+     COUNT(t.id_tarefa) FILTER (WHERE t.rewarded_at IS NOT NULL) AS tarefas_recompensadas,
+     u.total_tasks_completed - COUNT(t.id_tarefa) FILTER (WHERE t.rewarded_at IS NOT NULL) AS diferenca
+   FROM usuario u
+   LEFT JOIN tarefa t ON t.id_usuario = u.id_usuario
+   GROUP BY u.id_usuario, u.email, u.total_tasks_completed
+   HAVING u.total_tasks_completed > COUNT(t.id_tarefa) FILTER (WHERE t.rewarded_at IS NOT NULL);
+   ```

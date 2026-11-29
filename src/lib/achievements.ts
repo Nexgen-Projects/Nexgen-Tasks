@@ -1,5 +1,9 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { creditCoinsInTx, grantLevelUpCoinsInTx } from "@/lib/coins";
+import {
+  creditCoinsInTx,
+  grantLevelUpCoinsInTx,
+  type PrismaTxClient,
+} from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
 import type {
   AchievementCategory,
@@ -192,82 +196,105 @@ async function insertAchievementsOnConflictDoNothing(
   return inserted.map((r) => r.achievement_id);
 }
 
+export function createPrismaTxAchievementSyncStore(
+  tx: PrismaTxClient,
+): AchievementSyncStore {
+  return {
+    withUserLock: async (userId, fn) => {
+      // Lock transacional por usuário evita race conditions em incrementos concorrentes de XP/nível
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::bigint)`;
+
+      return fn({
+        loadMetrics: (uid) => loadUserAchievementMetrics(tx, uid),
+        getActiveCatalog: () =>
+          tx.achievement.findMany({
+            where: { isActive: true },
+            orderBy: { sortOrder: "asc" },
+          }),
+        getUnlockedAchievementIds: async (uid) => {
+          // Filtra achievement_id IS NOT NULL para tolerar janela entre migration e seed
+          const existing = await tx.$queryRaw<Array<{ achievement_id: string }>>`
+            SELECT "achievement_id"::text AS "achievement_id"
+            FROM "user_achievement"
+            WHERE "id_usuario" = ${uid}
+              AND "achievement_id" IS NOT NULL
+          `;
+          return new Set(existing.map((e) => e.achievement_id));
+        },
+        updatePeakOverdue: async (uid, peak) => {
+          await tx.usuario.update({
+            where: { id_usuario: uid },
+            data: { peakOverdueTasks: peak },
+          });
+        },
+        insertAchievementsOnConflictDoNothing: (uid, items, unlockedAt) =>
+          insertAchievementsOnConflictDoNothing(tx, uid, items, unlockedAt),
+        incrementXpAndUpdateLevel: async (uid, xpIncrement) => {
+          const updated = await tx.usuario.update({
+            where: { id_usuario: uid },
+            data: { xpPoints: { increment: xpIncrement } },
+            select: { xpPoints: true, level: true },
+          });
+          const prevLevel = updated.level;
+          const nextLevel =
+            Math.floor(updated.xpPoints / ACHIEVEMENT_XP_PER_LEVEL) + 1;
+          let result = updated;
+          if (nextLevel !== updated.level) {
+            result = await tx.usuario.update({
+              where: { id_usuario: uid },
+              data: { level: nextLevel },
+              select: { xpPoints: true, level: true },
+            });
+            if (nextLevel > prevLevel) {
+              await grantLevelUpCoinsInTx(tx, uid, prevLevel, nextLevel);
+            }
+          }
+          return result;
+        },
+        creditAchievementCoins: async (uid, items) => {
+          for (const item of items) {
+            if (item.coinReward <= 0) continue;
+            await creditCoinsInTx(
+              tx,
+              uid,
+              item.coinReward,
+              "achievement",
+              `achievement:${uid}:${item.achievementId}`,
+              {
+                referenceType: "achievement",
+                referenceId: item.achievementId,
+                description: `Conquista: ${item.name}`,
+              },
+            );
+          }
+        },
+      });
+    },
+  };
+}
+
 export function createPrismaAchievementSyncStore(
   client: PrismaClient,
 ): AchievementSyncStore {
   return {
     withUserLock: async (userId, fn) =>
-      client.$transaction(async (tx) => {
-        // Lock transacional por usuário evita race conditions em incrementos concorrentes de XP/nível
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::bigint)`;
-
-        return fn({
-          loadMetrics: (uid) => loadUserAchievementMetrics(tx, uid),
-          getActiveCatalog: () =>
-            tx.achievement.findMany({
-              where: { isActive: true },
-              orderBy: { sortOrder: "asc" },
-            }),
-          getUnlockedAchievementIds: async (uid) => {
-            // Filtra achievement_id IS NOT NULL para tolerar janela entre migration e seed
-            const existing = await tx.$queryRaw<Array<{ achievement_id: string }>>`
-              SELECT "achievement_id"::text AS "achievement_id"
-              FROM "user_achievement"
-              WHERE "id_usuario" = ${uid}
-                AND "achievement_id" IS NOT NULL
-            `;
-            return new Set(existing.map((e) => e.achievement_id));
-          },
-          updatePeakOverdue: async (uid, peak) => {
-            await tx.usuario.update({
-              where: { id_usuario: uid },
-              data: { peakOverdueTasks: peak },
-            });
-          },
-          insertAchievementsOnConflictDoNothing: (uid, items, unlockedAt) =>
-            insertAchievementsOnConflictDoNothing(tx, uid, items, unlockedAt),
-          incrementXpAndUpdateLevel: async (uid, xpIncrement) => {
-            const updated = await tx.usuario.update({
-              where: { id_usuario: uid },
-              data: { xpPoints: { increment: xpIncrement } },
-              select: { xpPoints: true, level: true },
-            });
-            const prevLevel = updated.level;
-            const nextLevel =
-              Math.floor(updated.xpPoints / ACHIEVEMENT_XP_PER_LEVEL) + 1;
-            let result = updated;
-            if (nextLevel !== updated.level) {
-              result = await tx.usuario.update({
-                where: { id_usuario: uid },
-                data: { level: nextLevel },
-                select: { xpPoints: true, level: true },
-              });
-              if (nextLevel > prevLevel) {
-                await grantLevelUpCoinsInTx(tx, uid, prevLevel, nextLevel);
-              }
-            }
-            return result;
-          },
-          creditAchievementCoins: async (uid, items) => {
-            for (const item of items) {
-              if (item.coinReward <= 0) continue;
-              await creditCoinsInTx(
-                tx,
-                uid,
-                item.coinReward,
-                "achievement",
-                `achievement:${uid}:${item.achievementId}`,
-                {
-                  referenceType: "achievement",
-                  referenceId: item.achievementId,
-                  description: `Conquista: ${item.name}`,
-                },
-              );
-            }
-          },
-        });
-      }),
+      client.$transaction((tx) =>
+        createPrismaTxAchievementSyncStore(tx).withUserLock(userId, fn),
+      ),
   };
+}
+
+/**
+ * Executa syncAchievements usando uma transação Prisma já aberta,
+ * permitindo rollback atômico conjunto com a operação chamadora.
+ */
+export async function syncAchievementsInTx(
+  tx: PrismaTxClient,
+  userId: number,
+): Promise<UnlockedAchievement[]> {
+  return runAchievementSync(createPrismaTxAchievementSyncStore(tx), userId, {
+    grantXp: true,
+  });
 }
 
 /**

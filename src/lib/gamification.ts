@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
-import { creditCoins, grantLevelUpCoins, COINS_PER_TASK } from "@/lib/coins";
+import {
+  COINS_PER_TASK,
+  creditCoinsInTx,
+  grantLevelUpCoinsInTx,
+  type PrismaTxClient,
+} from "@/lib/coins";
 
 export const XP_PER_TASK_COMPLETION = 10;
 export const XP_PER_LEVEL = 100;
@@ -14,6 +19,12 @@ export type GamificationStats = {
   xpInCurrentLevel: number;
   xpForNextLevel: number;
   progressPercent: number;
+};
+
+export type TaskCompletionRewardResult = {
+  stats: GamificationStats;
+  xpEarned: number;
+  coinsEarned: number;
 };
 
 function getDateKey(date: Date) {
@@ -54,17 +65,24 @@ export function buildGamificationStats(input: {
   };
 }
 
-export async function applyTaskCompletionReward(
+export async function applyTaskCompletionRewardInTx(
+  tx: PrismaTxClient,
   userId: number,
   taskId?: number,
-) {
-  const usuario = await prisma.usuario.findUnique({
+): Promise<TaskCompletionRewardResult | null> {
+  // Lock na linha do usuário evita race conditions em XP/nível/streak concorrentes
+  await tx.$queryRaw<Array<{ id_usuario: number }>>`
+    SELECT "id_usuario" FROM "usuario" WHERE "id_usuario" = ${userId} FOR UPDATE
+  `;
+
+  const usuario = await tx.usuario.findUnique({
     where: { id_usuario: userId },
     select: {
       streakCount: true,
       longestStreak: true,
       xpPoints: true,
       level: true,
+      coins: true,
       lastActiveDay: true,
       xpMultiplierExpiresAt: true,
     },
@@ -98,7 +116,7 @@ export async function applyTaskCompletionReward(
   const nextXpPoints = usuario.xpPoints + rewardXp;
   const nextLevel = Math.floor(nextXpPoints / XP_PER_LEVEL) + 1;
 
-  const updatedUsuario = await prisma.usuario.update({
+  const updatedUsuario = await tx.usuario.update({
     where: { id_usuario: userId },
     data: {
       streakCount: nextStreakCount,
@@ -116,13 +134,15 @@ export async function applyTaskCompletionReward(
     },
   });
 
+  const initialCoins = usuario.coins;
   let latestCoins = updatedUsuario.coins;
 
   if (taskId !== undefined) {
     const coinsForTask = hasActiveXpMultiplier
       ? COINS_PER_TASK * 2
       : COINS_PER_TASK;
-    latestCoins = await creditCoins(
+    latestCoins = await creditCoinsInTx(
+      tx,
       userId,
       coinsForTask,
       "task",
@@ -136,16 +156,19 @@ export async function applyTaskCompletionReward(
   }
 
   if (nextLevel > previousLevel) {
-    await grantLevelUpCoins(userId, previousLevel, nextLevel);
-    const freshCoins = await prisma.usuario.findUnique({
-      where: { id_usuario: userId },
-      select: { coins: true },
-    });
-    if (freshCoins) latestCoins = freshCoins.coins;
+    const afterLevelCoins = await grantLevelUpCoinsInTx(
+      tx,
+      userId,
+      previousLevel,
+      nextLevel,
+    );
+    if (afterLevelCoins !== null) {
+      latestCoins = afterLevelCoins;
+    }
   }
 
   if (isFirstTaskOfDay) {
-    await prisma.streakHistory.upsert({
+    await tx.streakHistory.upsert({
       where: {
         userId_activityDate: {
           userId,
@@ -165,8 +188,22 @@ export async function applyTaskCompletionReward(
     });
   }
 
-  return buildGamificationStats({
-    ...updatedUsuario,
-    coins: latestCoins,
-  });
+  return {
+    stats: buildGamificationStats({
+      ...updatedUsuario,
+      coins: latestCoins,
+    }),
+    xpEarned: rewardXp,
+    coinsEarned: Math.max(0, latestCoins - initialCoins),
+  };
+}
+
+export async function applyTaskCompletionReward(
+  userId: number,
+  taskId?: number,
+) {
+  const result = await prisma.$transaction((tx) =>
+    applyTaskCompletionRewardInTx(tx, userId, taskId),
+  );
+  return result?.stats ?? null;
 }

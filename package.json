@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/achievements.test.ts tests/heatmap.test.ts tests/streak-utils.test.ts tests/no-ui-emojis.test.ts tests/coins.test.ts"
+    "test": "node --experimental-strip-types --test tests/achievements.test.ts tests/heatmap.test.ts tests/streak-utils.test.ts tests/no-ui-emojis.test.ts tests/coins.test.ts tests/task-reward.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
