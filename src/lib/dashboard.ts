@@ -190,7 +190,9 @@ export async function getDashboardSummary(
       where: { userId, achievement: { isActive: true } },
     }),
     prisma.achievement.count({ where: { isActive: true } }),
-    prisma.userAchievement.count({ where: { userId, seenAt: null } }),
+    prisma.userAchievement.count({
+      where: { userId, seenAt: null, achievement: { isActive: true } },
+    }),
   ]);
 
   if (!usuario) return null;

@@ -180,16 +180,18 @@ async function main() {
       const userId = usuario.id_usuario;
       const [metrics, existingUnlocked] = await Promise.all([
         loadMetricsForBackfill(prisma, userId),
-        prisma.userAchievement.findMany({
-          where: { userId },
-          select: { achievementId: true },
-        }),
+        prisma.$queryRaw<Array<{ achievement_id: string }>>`
+          SELECT "achievement_id"::text AS "achievement_id"
+          FROM "user_achievement"
+          WHERE "id_usuario" = ${userId}
+            AND "achievement_id" IS NOT NULL
+        `,
       ]);
 
       if (!metrics) continue;
 
       const alreadyUnlockedIds = new Set(
-        existingUnlocked.map((e) => e.achievementId),
+        existingUnlocked.map((e) => e.achievement_id),
       );
       const toUnlock: Array<{
         achievementId: string;
@@ -229,7 +231,7 @@ async function main() {
           const unlockedAt = new Date();
           const rows = toUnlock.map(
             (a) =>
-              Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${a.achievementId}::uuid, ${a.code}::text, ${unlockedAt}::timestamp, ${a.target}::integer)`,
+              Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${a.achievementId}::uuid, ${unlockedAt}::timestamp, ${a.target}::integer)`,
           );
           const inserted = await prisma.$queryRaw<
             Array<{ achievement_id: string }>
@@ -239,7 +241,6 @@ async function main() {
                 "id",
                 "id_usuario",
                 "achievement_id",
-                "code",
                 "unlocked_at",
                 "progress_snapshot"
               )

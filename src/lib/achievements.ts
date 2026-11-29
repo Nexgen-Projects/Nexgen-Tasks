@@ -167,7 +167,7 @@ async function insertAchievementsOnConflictDoNothing(
 
   const rows = items.map(
     (item) =>
-      Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${item.achievementId}::uuid, ${item.code}::text, ${unlockedAt}::timestamp, ${item.progressSnapshot}::integer)`,
+      Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${item.achievementId}::uuid, ${unlockedAt}::timestamp, ${item.progressSnapshot}::integer)`,
   );
 
   const inserted = await client.$queryRaw<Array<{ achievement_id: string }>>(
@@ -176,7 +176,6 @@ async function insertAchievementsOnConflictDoNothing(
         "id",
         "id_usuario",
         "achievement_id",
-        "code",
         "unlocked_at",
         "progress_snapshot"
       )
@@ -206,11 +205,14 @@ export function createPrismaAchievementSyncStore(
               orderBy: { sortOrder: "asc" },
             }),
           getUnlockedAchievementIds: async (uid) => {
-            const existing = await tx.userAchievement.findMany({
-              where: { userId: uid },
-              select: { achievementId: true },
-            });
-            return new Set(existing.map((e) => e.achievementId));
+            // Filtra achievement_id IS NOT NULL para tolerar janela entre migration e seed
+            const existing = await tx.$queryRaw<Array<{ achievement_id: string }>>`
+              SELECT "achievement_id"::text AS "achievement_id"
+              FROM "user_achievement"
+              WHERE "id_usuario" = ${uid}
+                AND "achievement_id" IS NOT NULL
+            `;
+            return new Set(existing.map((e) => e.achievement_id));
           },
           updatePeakOverdue: async (uid, peak) => {
             await tx.usuario.update({
@@ -267,15 +269,30 @@ export async function getAchievementsCatalogForUser(userId: number): Promise<{
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
     }),
-    prisma.userAchievement.findMany({
-      where: { userId },
-      select: { achievementId: true, unlockedAt: true, seenAt: true },
-    }),
+    // Ignora linhas com achievement_id NULL durante a janela entre migration e seed
+    prisma.$queryRaw<
+      Array<{
+        achievement_id: string;
+        unlocked_at: Date;
+        seen_at: Date | null;
+      }>
+    >`
+      SELECT
+        "achievement_id"::text AS "achievement_id",
+        "unlocked_at",
+        "seen_at"
+      FROM "user_achievement"
+      WHERE "id_usuario" = ${userId}
+        AND "achievement_id" IS NOT NULL
+    `,
     loadUserAchievementMetrics(prisma, userId),
   ]);
 
   const unlockedMap = new Map(
-    userAchievements.map((ua) => [ua.achievementId, ua]),
+    userAchievements.map((ua) => [
+      ua.achievement_id,
+      { unlockedAt: ua.unlocked_at, seenAt: ua.seen_at },
+    ]),
   );
 
   let unlockedCount = 0;
@@ -350,29 +367,35 @@ export async function getRecentAchievements(
     },
   });
 
-  return rows.map((row) => ({
-    id: row.achievement.id,
-    code: row.achievement.code,
-    name: row.achievement.name,
-    title: row.achievement.name,
-    description: row.achievement.description,
-    category: row.achievement.category as AchievementCategory,
-    icon: row.achievement.icon as AchievementIcon,
-    color: row.achievement.color,
-    rarity: row.achievement.rarity as AchievementRarity,
-    xpReward: row.achievement.xpReward,
-    unlockedAt: row.unlockedAt.toISOString(),
-  }));
+  return rows
+    .filter((row) => Boolean(row.achievement))
+    .map((row) => ({
+      id: row.achievement.id,
+      code: row.achievement.code,
+      name: row.achievement.name,
+      title: row.achievement.name,
+      description: row.achievement.description,
+      category: row.achievement.category as AchievementCategory,
+      icon: row.achievement.icon as AchievementIcon,
+      color: row.achievement.color,
+      rarity: row.achievement.rarity as AchievementRarity,
+      xpReward: row.achievement.xpReward,
+      unlockedAt: row.unlockedAt.toISOString(),
+    }));
 }
 
 export async function getUnlockedAchievementMap(userId: number) {
   const rows = await prisma.userAchievement.findMany({
-    where: { userId },
+    where: { userId, achievement: { isActive: true } },
     select: {
       achievementId: true,
       unlockedAt: true,
       achievement: { select: { code: true } },
     },
   });
-  return new Map(rows.map((r) => [r.achievement.code, r.unlockedAt]));
+  return new Map(
+    rows
+      .filter((r) => Boolean(r.achievement))
+      .map((r) => [r.achievement.code, r.unlockedAt]),
+  );
 }

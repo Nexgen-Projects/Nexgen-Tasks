@@ -16,13 +16,18 @@ export async function POST(req: Request) {
 
   if (body.achievementId) {
     await prisma.userAchievement.updateMany({
-      where: { userId, achievementId: body.achievementId, seenAt: null },
+      where: {
+        userId,
+        achievementId: body.achievementId,
+        seenAt: null,
+        achievement: { isActive: true },
+      },
       data: { seenAt },
     });
   } else {
     // Mark all unseen
     await prisma.userAchievement.updateMany({
-      where: { userId, seenAt: null },
+      where: { userId, seenAt: null, achievement: { isActive: true } },
       data: { seenAt },
     });
   }
