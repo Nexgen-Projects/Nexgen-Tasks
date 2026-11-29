@@ -122,6 +122,7 @@ export type RawUserAchievementInputs = {
   totalTasksCompleted: number;
   totalAiQueries: number;
   totalShopPurchases: number;
+  totalCoinsSpent?: number;
   totalXpSpent: number;
   peakOverdueTasks: number;
   achievementsXpEnabled: boolean;
@@ -159,6 +160,7 @@ export type UserAchievementMetrics = {
   urgentCompletedCount: number;
   totalAiQueries: number;
   totalShopPurchases: number;
+  totalCoinsSpent: number;
   totalXpSpent: number;
   peakOverdueTasks: number;
   previousPeakOverdueTasks: number;
@@ -302,6 +304,7 @@ export function computeMetricsFromRawData(
     urgentCompletedCount: input.urgentCompletedCount,
     totalAiQueries: input.totalAiQueries,
     totalShopPurchases: input.totalShopPurchases,
+    totalCoinsSpent: input.totalCoinsSpent ?? input.totalXpSpent,
     totalXpSpent: input.totalXpSpent,
     peakOverdueTasks: effectivePeakOverdue,
     previousPeakOverdueTasks: input.peakOverdueTasks,
@@ -432,7 +435,7 @@ export function evaluateAchievementCode(
         progress: m.totalShopPurchases,
       };
     case "shop_spend_500":
-      return { unlocked: m.totalXpSpent >= 500, progress: m.totalXpSpent };
+      return { unlocked: m.totalCoinsSpent >= 500, progress: m.totalCoinsSpent };
 
     // Secretas
     case "new_year":
@@ -458,6 +461,7 @@ export type CatalogAchievementRecord = {
   rarity: string;
   target: number;
   xpReward: number;
+  coinReward?: number;
 };
 
 export type AchievementInsertInput = {
@@ -484,6 +488,15 @@ export type AchievementSyncTxStore = {
     userId: number,
     xpIncrement: number,
   ) => Promise<{ xpPoints: number; level: number }>;
+  creditAchievementCoins?: (
+    userId: number,
+    items: Array<{
+      achievementId: string;
+      code: string;
+      name: string;
+      coinReward: number;
+    }>,
+  ) => Promise<void>;
 };
 
 export type AchievementSyncStore = {
@@ -554,6 +567,8 @@ export async function runAchievementSync(
 
       if (actuallyInserted.length === 0) break;
 
+      const coinsAllowed = options.grantXp ?? true;
+
       for (const a of actuallyInserted) {
         unlockedResults.push({
           id: a.id,
@@ -566,8 +581,23 @@ export async function runAchievementSync(
           color: a.color,
           rarity: a.rarity as AchievementRarity,
           xpReward: xpAllowed ? a.xpReward : 0,
+          coinReward: coinsAllowed ? (a.coinReward ?? 0) : 0,
           unlockedAt: unlockedAt.toISOString(),
         });
+      }
+
+      if (coinsAllowed && tx.creditAchievementCoins) {
+        const coinItems = actuallyInserted
+          .filter((a) => (a.coinReward ?? 0) > 0)
+          .map((a) => ({
+            achievementId: a.id,
+            code: a.code,
+            name: a.name,
+            coinReward: a.coinReward ?? 0,
+          }));
+        if (coinItems.length > 0) {
+          await tx.creditAchievementCoins(userId, coinItems);
+        }
       }
 
       const totalXpReward = actuallyInserted.reduce(

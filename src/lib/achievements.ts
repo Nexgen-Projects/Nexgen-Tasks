@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { creditCoinsInTx, grantLevelUpCoinsInTx } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
 import type {
   AchievementCategory,
@@ -28,6 +29,7 @@ export type AchievementCatalogWithStatus = {
   target: number;
   progress: number;
   xpReward: number;
+  coinReward: number;
   isSecret: boolean;
   sortOrder: number;
   isUnlocked: boolean;
@@ -64,6 +66,7 @@ export async function loadUserAchievementMetrics(
       totalTasksCompleted: true,
       totalAiQueries: true,
       totalShopPurchases: true,
+      totalCoinsSpent: true,
       totalXpSpent: true,
       peakOverdueTasks: true,
       achievementsXpEnabled: true,
@@ -143,6 +146,7 @@ export async function loadUserAchievementMetrics(
     totalTasksCompleted: usuario.totalTasksCompleted,
     totalAiQueries: usuario.totalAiQueries,
     totalShopPurchases: usuario.totalShopPurchases,
+    totalCoinsSpent: usuario.totalCoinsSpent,
     totalXpSpent: usuario.totalXpSpent,
     peakOverdueTasks: usuario.peakOverdueTasks,
     achievementsXpEnabled: usuario.achievementsXpEnabled,
@@ -228,16 +232,38 @@ export function createPrismaAchievementSyncStore(
               data: { xpPoints: { increment: xpIncrement } },
               select: { xpPoints: true, level: true },
             });
+            const prevLevel = updated.level;
             const nextLevel =
               Math.floor(updated.xpPoints / ACHIEVEMENT_XP_PER_LEVEL) + 1;
+            let result = updated;
             if (nextLevel !== updated.level) {
-              return tx.usuario.update({
+              result = await tx.usuario.update({
                 where: { id_usuario: uid },
                 data: { level: nextLevel },
                 select: { xpPoints: true, level: true },
               });
+              if (nextLevel > prevLevel) {
+                await grantLevelUpCoinsInTx(tx, uid, prevLevel, nextLevel);
+              }
             }
-            return updated;
+            return result;
+          },
+          creditAchievementCoins: async (uid, items) => {
+            for (const item of items) {
+              if (item.coinReward <= 0) continue;
+              await creditCoinsInTx(
+                tx,
+                uid,
+                item.coinReward,
+                "achievement",
+                `achievement:${uid}:${item.achievementId}`,
+                {
+                  referenceType: "achievement",
+                  referenceId: item.achievementId,
+                  description: `Conquista: ${item.name}`,
+                },
+              );
+            }
           },
         });
       }),
@@ -333,6 +359,7 @@ export async function getAchievementsCatalogForUser(userId: number): Promise<{
       target: a.target,
       progress: rawProgress,
       xpReward: a.xpReward,
+      coinReward: a.coinReward,
       isSecret: a.isSecret,
       sortOrder: a.sortOrder,
       isUnlocked,
@@ -380,6 +407,7 @@ export async function getRecentAchievements(
       color: row.achievement.color,
       rarity: row.achievement.rarity as AchievementRarity,
       xpReward: row.achievement.xpReward,
+      coinReward: row.achievement.coinReward,
       unlockedAt: row.unlockedAt.toISOString(),
     }));
 }

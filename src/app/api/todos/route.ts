@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
+import { COINS_PER_WEEKLY_TASK, creditCoins } from "@/lib/coins";
 import {
   buildGamificationStats,
   applyTaskCompletionReward,
@@ -147,8 +148,29 @@ export async function PUT(req: Request) {
   }
 
   let gamification = justCompleted
-    ? await applyTaskCompletionReward(id_usuario)
+    ? await applyTaskCompletionReward(id_usuario, Number(id))
     : null;
+
+  if (justCompleted) {
+    const weeklySync = await prisma.weeklyTaskTodoSync.findUnique({
+      where: { tarefaId: Number(id) },
+      select: { weeklyTaskId: true, scheduledDate: true },
+    });
+    if (weeklySync) {
+      const dateKey = weeklySync.scheduledDate.toISOString().slice(0, 10);
+      await creditCoins(
+        id_usuario,
+        COINS_PER_WEEKLY_TASK,
+        "weekly_task",
+        `weekly:${weeklySync.weeklyTaskId}:${dateKey}:coins`,
+        {
+          referenceType: "weekly_task",
+          referenceId: weeklySync.weeklyTaskId,
+          description: "Tarefa semanal cumprida",
+        },
+      );
+    }
+  }
 
   const shouldSyncAchievements =
     justCompleted || dueDate !== undefined || completed !== undefined;
@@ -156,10 +178,13 @@ export async function PUT(req: Request) {
     ? await syncAchievements(id_usuario).catch(() => [])
     : [];
 
-  // Se alguma conquista nova concedeu XP bônus, atualiza os stats retornados ao cliente
+  // Se alguma conquista nova concedeu XP ou moedas bônus, atualiza os stats retornados ao cliente
   if (
     gamification &&
-    unlockedAchievements.some((achievement) => achievement.xpReward > 0)
+    (unlockedAchievements.some(
+      (achievement) => achievement.xpReward > 0 || achievement.coinReward > 0,
+    ) ||
+      justCompleted)
   ) {
     const freshUser = await prisma.usuario.findUnique({
       where: { id_usuario },
@@ -168,6 +193,7 @@ export async function PUT(req: Request) {
         longestStreak: true,
         xpPoints: true,
         level: true,
+        coins: true,
       },
     });
     if (freshUser) {

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
+import { creditCoins, grantLevelUpCoins, COINS_PER_TASK } from "@/lib/coins";
 
 export const XP_PER_TASK_COMPLETION = 10;
 export const XP_PER_LEVEL = 100;
@@ -9,6 +10,7 @@ export type GamificationStats = {
   longestStreak: number;
   xpPoints: number;
   level: number;
+  coins?: number;
   xpInCurrentLevel: number;
   xpForNextLevel: number;
   progressPercent: number;
@@ -33,6 +35,7 @@ export function buildGamificationStats(input: {
   longestStreak: number;
   xpPoints: number;
   level: number;
+  coins?: number;
 }): GamificationStats {
   const xpInCurrentLevel = input.xpPoints % XP_PER_LEVEL;
 
@@ -41,6 +44,7 @@ export function buildGamificationStats(input: {
     longestStreak: input.longestStreak,
     xpPoints: input.xpPoints,
     level: input.level,
+    ...(input.coins !== undefined ? { coins: input.coins } : {}),
     xpInCurrentLevel,
     xpForNextLevel: XP_PER_LEVEL,
     progressPercent: Math.min(
@@ -50,13 +54,17 @@ export function buildGamificationStats(input: {
   };
 }
 
-export async function applyTaskCompletionReward(userId: number) {
+export async function applyTaskCompletionReward(
+  userId: number,
+  taskId?: number,
+) {
   const usuario = await prisma.usuario.findUnique({
     where: { id_usuario: userId },
     select: {
       streakCount: true,
       longestStreak: true,
       xpPoints: true,
+      level: true,
       lastActiveDay: true,
       xpMultiplierExpiresAt: true,
     },
@@ -86,6 +94,7 @@ export async function applyTaskCompletionReward(userId: number) {
     ? XP_PER_TASK_COMPLETION * 2
     : XP_PER_TASK_COMPLETION;
 
+  const previousLevel = usuario.level;
   const nextXpPoints = usuario.xpPoints + rewardXp;
   const nextLevel = Math.floor(nextXpPoints / XP_PER_LEVEL) + 1;
 
@@ -103,8 +112,37 @@ export async function applyTaskCompletionReward(userId: number) {
       longestStreak: true,
       xpPoints: true,
       level: true,
+      coins: true,
     },
   });
+
+  let latestCoins = updatedUsuario.coins;
+
+  if (taskId !== undefined) {
+    const coinsForTask = hasActiveXpMultiplier
+      ? COINS_PER_TASK * 2
+      : COINS_PER_TASK;
+    latestCoins = await creditCoins(
+      userId,
+      coinsForTask,
+      "task",
+      `task:${taskId}:first-complete`,
+      {
+        referenceType: "tarefa",
+        referenceId: String(taskId),
+        description: "Tarefa concluída",
+      },
+    );
+  }
+
+  if (nextLevel > previousLevel) {
+    await grantLevelUpCoins(userId, previousLevel, nextLevel);
+    const freshCoins = await prisma.usuario.findUnique({
+      where: { id_usuario: userId },
+      select: { coins: true },
+    });
+    if (freshCoins) latestCoins = freshCoins.coins;
+  }
 
   if (isFirstTaskOfDay) {
     await prisma.streakHistory.upsert({
@@ -127,5 +165,8 @@ export async function applyTaskCompletionReward(userId: number) {
     });
   }
 
-  return buildGamificationStats(updatedUsuario);
+  return buildGamificationStats({
+    ...updatedUsuario,
+    coins: latestCoins,
+  });
 }
