@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { ArrowLeft, Trophy } from "lucide-react";
@@ -8,11 +7,9 @@ import {
   getAchievementsCatalogForUser,
   syncAchievements,
 } from "@/lib/achievements";
+import { getTimezoneYearAndTodayKey } from "@/lib/heatmap";
 import { prisma } from "@/lib/prisma";
-import { TabBar } from "./_components/TabBar";
-import { MarkSeen } from "./_components/MarkSeen";
-import { AtividadeTab } from "./_components/AtividadeTab";
-import { AchievementGrid } from "./_components/AchievementGrid";
+import { ConquistasTabs } from "./_components/ConquistasTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +36,7 @@ export default async function ConquistasPage({
       xpPoints: true,
       streakCount: true,
       longestStreak: true,
+      timezone: true,
     },
   });
 
@@ -49,14 +47,10 @@ export default async function ConquistasPage({
   // Avalia conquistas pendentes ao abrir a página
   await syncAchievements(usuario.id_usuario).catch(() => []);
 
-  const [catalogData, historyRecords] = await Promise.all([
-    getAchievementsCatalogForUser(usuario.id_usuario),
-    prisma.streakHistory.findMany({
-      where: { userId: usuario.id_usuario },
-      orderBy: { activityDate: "asc" },
-      select: { activityDate: true, xpEarned: true, protected: true },
-    }),
-  ]);
+  const catalogData = await getAchievementsCatalogForUser(usuario.id_usuario);
+
+  const { year: initialYear, todayKey: initialTodayKey } =
+    getTimezoneYearAndTodayKey(new Date(), usuario.timezone);
 
   const xpInCurrentLevel = usuario.xpPoints % 100;
   const progressPercent = Math.min(
@@ -118,25 +112,15 @@ export default async function ConquistasPage({
           </div>
         </header>
 
-        <Suspense>
-          <TabBar />
-        </Suspense>
-
-        {activeTab === "conquistas" ? (
-          <>
-            <MarkSeen />
-            <AchievementGrid
-              achievements={catalogData.achievements}
-              totalXpEarned={catalogData.totalXpEarned}
-            />
-          </>
-        ) : (
-          <AtividadeTab
-            streakCount={usuario.streakCount}
-            longestStreak={usuario.longestStreak}
-            historyRecords={historyRecords}
-          />
-        )}
+        <ConquistasTabs
+          initialTab={activeTab}
+          achievements={catalogData.achievements}
+          totalXpEarned={catalogData.totalXpEarned}
+          streakCount={usuario.streakCount}
+          longestStreak={usuario.longestStreak}
+          initialYear={initialYear}
+          initialTodayKey={initialTodayKey}
+        />
       </div>
     </div>
   );
