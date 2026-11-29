@@ -1,10 +1,11 @@
 ﻿import { NextResponse } from "next/server";
-import { syncAchievements } from "@/lib/achievements";
-import { COINS_PER_WEEKLY_TASK, creditCoins } from "@/lib/coins";
+import { syncAchievements, syncAchievementsInTx } from "@/lib/achievements";
+import { COINS_PER_WEEKLY_TASK, creditCoinsInTx } from "@/lib/coins";
 import {
+  applyTaskCompletionRewardInTx,
   buildGamificationStats,
-  applyTaskCompletionReward,
 } from "@/lib/gamification";
+import { executeTodoUpdateWithStore } from "@/lib/task-reward-engine";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 
@@ -98,113 +99,117 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "ID é obrigatório" }, { status: 400 });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = {};
-  if (completed !== undefined) {
-    data.estado_tarefa = completed ? "Finalizada" : "Pendente";
-  }
-  if (completed === false) data.data_conclusao = null;
-  if (title !== undefined) data.titulo = title;
-  if (description !== undefined) data.descricao = description;
-  if (priority !== undefined) data.prioridade = priority;
-  if (dueDate !== undefined) data.data_prazo = dueDate ? new Date(dueDate) : null;
-
-  const existingTask =
-    completed === true
-      ? await prisma.tarefa.findFirst({
-          where: { id_tarefa: Number(id), id_usuario },
-          select: { estado_tarefa: true },
-        })
-      : null;
-
-  // Registra o momento da conclusão só na transição Pendente -> Finalizada
-  const justCompleted =
-    completed === true &&
-    Boolean(existingTask) &&
-    existingTask?.estado_tarefa !== "Finalizada";
-
-  if (justCompleted) {
-    data.data_conclusao = new Date();
+  const taskId = Number(id);
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return NextResponse.json({ error: "ID inválido" }, { status: 400 });
   }
 
-  const result = await prisma.tarefa.updateMany({
-    where: { id_tarefa: Number(id), id_usuario },
-    data,
-  });
+  const result = await executeTodoUpdateWithStore(
+    {
+      withTransaction: (fn) =>
+        prisma.$transaction(async (tx) =>
+          fn({
+            findTaskForUpdate: async (uid, tid) => {
+              const rows = await tx.$queryRaw<
+                Array<{ estado_tarefa: string; rewarded_at: Date | null }>
+              >`
+                SELECT "estado_tarefa", "rewarded_at"
+                FROM "tarefa"
+                WHERE "id_tarefa" = ${tid}
+                  AND "id_usuario" = ${uid}
+                FOR UPDATE
+              `;
+              return rows[0]
+                ? {
+                    estado_tarefa: rows[0].estado_tarefa,
+                    rewardedAt: rows[0].rewarded_at,
+                  }
+                : null;
+            },
+            updateTaskFields: async (uid, tid, data) => {
+              await tx.tarefa.updateMany({
+                where: { id_tarefa: tid, id_usuario: uid },
+                data,
+              });
+            },
+            claimFirstCompletionReward: async (uid, tid) => {
+              const affected = await tx.$executeRaw`
+                UPDATE "tarefa"
+                SET "rewarded_at" = NOW()
+                WHERE "id_tarefa" = ${tid}
+                  AND "id_usuario" = ${uid}
+                  AND "rewarded_at" IS NULL
+              `;
+              return Number(affected) === 1;
+            },
+            incrementTotalTasksCompleted: async (uid) => {
+              await tx.usuario.update({
+                where: { id_usuario: uid },
+                data: { totalTasksCompleted: { increment: 1 } },
+              });
+            },
+            applyTaskCompletionReward: (uid, tid) =>
+              applyTaskCompletionRewardInTx(tx, uid, tid),
+            getWeeklySync: (tid) =>
+              tx.weeklyTaskTodoSync.findUnique({
+                where: { tarefaId: tid },
+                select: { weeklyTaskId: true, scheduledDate: true },
+              }),
+            creditWeeklyTaskCoins: async (uid, weeklyTaskId, dateKey) => {
+              const beforeUser = await tx.usuario.findUnique({
+                where: { id_usuario: uid },
+                select: { coins: true },
+              });
+              const before = beforeUser?.coins ?? 0;
+              const after = await creditCoinsInTx(
+                tx,
+                uid,
+                COINS_PER_WEEKLY_TASK,
+                "weekly_task",
+                `weekly:${weeklyTaskId}:${dateKey}:coins`,
+                {
+                  referenceType: "weekly_task",
+                  referenceId: weeklyTaskId,
+                  description: "Tarefa semanal cumprida",
+                },
+              );
+              return Math.max(0, after - before);
+            },
+            syncAchievements: (uid) => syncAchievementsInTx(tx, uid),
+            getFreshStats: async (uid) => {
+              const freshUser = await tx.usuario.findUnique({
+                where: { id_usuario: uid },
+                select: {
+                  streakCount: true,
+                  longestStreak: true,
+                  xpPoints: true,
+                  level: true,
+                  coins: true,
+                },
+              });
+              return freshUser ? buildGamificationStats(freshUser) : null;
+            },
+          }),
+        ),
+    },
+    id_usuario,
+    { id: taskId, completed, title, description, priority, dueDate },
+  );
 
-  if (result.count === 0) {
+  if (!result.found) {
     return NextResponse.json(
       { error: "Tarefa não encontrada" },
       { status: 404 },
     );
   }
 
-  // Incrementa contador persistente na transição Pendente -> Finalizada (nunca decrementa ao reabrir)
-  if (justCompleted) {
-    await prisma.usuario.update({
-      where: { id_usuario },
-      data: { totalTasksCompleted: { increment: 1 } },
-    });
-  }
-
-  let gamification = justCompleted
-    ? await applyTaskCompletionReward(id_usuario, Number(id))
-    : null;
-
-  if (justCompleted) {
-    const weeklySync = await prisma.weeklyTaskTodoSync.findUnique({
-      where: { tarefaId: Number(id) },
-      select: { weeklyTaskId: true, scheduledDate: true },
-    });
-    if (weeklySync) {
-      const dateKey = weeklySync.scheduledDate.toISOString().slice(0, 10);
-      await creditCoins(
-        id_usuario,
-        COINS_PER_WEEKLY_TASK,
-        "weekly_task",
-        `weekly:${weeklySync.weeklyTaskId}:${dateKey}:coins`,
-        {
-          referenceType: "weekly_task",
-          referenceId: weeklySync.weeklyTaskId,
-          description: "Tarefa semanal cumprida",
-        },
-      );
-    }
-  }
-
-  const shouldSyncAchievements =
-    justCompleted || dueDate !== undefined || completed !== undefined;
-  const unlockedAchievements = shouldSyncAchievements
-    ? await syncAchievements(id_usuario).catch(() => [])
-    : [];
-
-  // Se alguma conquista nova concedeu XP ou moedas bônus, atualiza os stats retornados ao cliente
-  if (
-    gamification &&
-    (unlockedAchievements.some(
-      (achievement) => achievement.xpReward > 0 || achievement.coinReward > 0,
-    ) ||
-      justCompleted)
-  ) {
-    const freshUser = await prisma.usuario.findUnique({
-      where: { id_usuario },
-      select: {
-        streakCount: true,
-        longestStreak: true,
-        xpPoints: true,
-        level: true,
-        coins: true,
-      },
-    });
-    if (freshUser) {
-      gamification = buildGamificationStats(freshUser);
-    }
-  }
-
   return NextResponse.json({
     success: true,
-    gamification,
-    unlockedAchievements,
+    rewardGranted: result.rewardGranted,
+    xpEarned: result.xpEarned,
+    coinsEarned: result.coinsEarned,
+    gamification: result.gamification,
+    unlockedAchievements: result.unlockedAchievements,
   });
 }
 

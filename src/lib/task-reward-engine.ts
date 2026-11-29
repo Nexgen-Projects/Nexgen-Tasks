@@ -1,0 +1,179 @@
+import type { UnlockedAchievement } from "./achievements-catalog";
+import type { GamificationStats } from "./gamification";
+
+export type TodoUpdateInput = {
+  id: number;
+  completed?: boolean;
+  title?: string;
+  description?: string | null;
+  priority?: string;
+  dueDate?: string | null;
+};
+
+export type TodoTaskFieldsUpdate = {
+  estado_tarefa?: "Finalizada" | "Pendente";
+  data_conclusao?: Date | null;
+  titulo?: string;
+  descricao?: string | null;
+  prioridade?: string;
+  data_prazo?: Date | null;
+};
+
+export type TaskCompletionRewardOutcome = {
+  stats: GamificationStats;
+  xpEarned: number;
+  coinsEarned: number;
+};
+
+export type TaskCompletionTxAdapter = {
+  findTaskForUpdate: (
+    userId: number,
+    taskId: number,
+  ) => Promise<{ estado_tarefa: string; rewardedAt: Date | null } | null>;
+  updateTaskFields: (
+    userId: number,
+    taskId: number,
+    data: TodoTaskFieldsUpdate,
+  ) => Promise<void>;
+  /**
+   * Executa `UPDATE tarefa SET rewarded_at = now() WHERE id_tarefa = X AND id_usuario = Y AND rewarded_at IS NULL`
+   * e retorna `true` apenas se afetou exatamente 1 linha.
+   */
+  claimFirstCompletionReward: (
+    userId: number,
+    taskId: number,
+  ) => Promise<boolean>;
+  incrementTotalTasksCompleted: (userId: number) => Promise<void>;
+  applyTaskCompletionReward: (
+    userId: number,
+    taskId: number,
+  ) => Promise<TaskCompletionRewardOutcome | null>;
+  getWeeklySync: (
+    taskId: number,
+  ) => Promise<{ weeklyTaskId: string; scheduledDate: Date } | null>;
+  creditWeeklyTaskCoins: (
+    userId: number,
+    weeklyTaskId: string,
+    dateKey: string,
+  ) => Promise<number>;
+  syncAchievements: (userId: number) => Promise<UnlockedAchievement[]>;
+  getFreshStats: (userId: number) => Promise<GamificationStats | null>;
+};
+
+export type TaskCompletionStore = {
+  withTransaction: <T>(
+    fn: (tx: TaskCompletionTxAdapter) => Promise<T>,
+  ) => Promise<T>;
+};
+
+export type ExecuteTodoUpdateResult =
+  | { found: false }
+  | {
+      found: true;
+      rewardGranted: boolean;
+      xpEarned: number;
+      coinsEarned: number;
+      gamification: GamificationStats | null;
+      unlockedAchievements: UnlockedAchievement[];
+    };
+
+/**
+ * Orquestra atualização de tarefa + recompensa única por tarefa dentro de uma
+ * única transação atômica. Reabrir nunca limpa `rewarded_at` nem reduz XP/contadores.
+ */
+export async function executeTodoUpdateWithStore(
+  store: TaskCompletionStore,
+  userId: number,
+  input: TodoUpdateInput,
+): Promise<ExecuteTodoUpdateResult> {
+  return store.withTransaction(async (tx) => {
+    const existingTask = await tx.findTaskForUpdate(userId, input.id);
+    if (!existingTask) {
+      return { found: false };
+    }
+
+    const updateData: TodoTaskFieldsUpdate = {};
+    if (input.completed !== undefined) {
+      updateData.estado_tarefa = input.completed ? "Finalizada" : "Pendente";
+    }
+    if (input.completed === false) {
+      updateData.data_conclusao = null;
+    }
+    if (input.title !== undefined) updateData.titulo = input.title;
+    if (input.description !== undefined) updateData.descricao = input.description;
+    if (input.priority !== undefined) updateData.prioridade = input.priority;
+    if (input.dueDate !== undefined) {
+      updateData.data_prazo = input.dueDate ? new Date(input.dueDate) : null;
+    }
+
+    const justTransitionedToCompleted =
+      input.completed === true && existingTask.estado_tarefa !== "Finalizada";
+
+    if (justTransitionedToCompleted) {
+      updateData.data_conclusao = new Date();
+    }
+
+    await tx.updateTaskFields(userId, input.id, updateData);
+
+    const rewardGranted = justTransitionedToCompleted
+      ? await tx.claimFirstCompletionReward(userId, input.id)
+      : false;
+
+    let xpEarned = 0;
+    let coinsEarned = 0;
+    let gamification: GamificationStats | null = null;
+
+    if (rewardGranted) {
+      await tx.incrementTotalTasksCompleted(userId);
+
+      const taskReward = await tx.applyTaskCompletionReward(userId, input.id);
+      if (taskReward) {
+        xpEarned = taskReward.xpEarned;
+        coinsEarned = taskReward.coinsEarned;
+        gamification = taskReward.stats;
+      }
+
+      const weeklySync = await tx.getWeeklySync(input.id);
+      if (weeklySync) {
+        const dateKey = weeklySync.scheduledDate.toISOString().slice(0, 10);
+        const weeklyCoins = await tx.creditWeeklyTaskCoins(
+          userId,
+          weeklySync.weeklyTaskId,
+          dateKey,
+        );
+        coinsEarned += weeklyCoins;
+      }
+    }
+
+    const shouldSyncAchievements =
+      rewardGranted ||
+      input.dueDate !== undefined ||
+      input.completed !== undefined;
+
+    const unlockedAchievements = shouldSyncAchievements
+      ? await tx.syncAchievements(userId)
+      : [];
+
+    if (
+      gamification &&
+      (unlockedAchievements.some(
+        (achievement) => achievement.xpReward > 0 || achievement.coinReward > 0,
+      ) ||
+        rewardGranted)
+    ) {
+      const freshStats = await tx.getFreshStats(userId);
+      if (freshStats) {
+        gamification = freshStats;
+      }
+    }
+
+    return {
+      found: true,
+      rewardGranted,
+      xpEarned,
+      coinsEarned,
+      gamification,
+      unlockedAchievements,
+    };
+  });
+}

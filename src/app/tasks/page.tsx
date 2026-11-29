@@ -26,6 +26,8 @@ import {
   CalendarX2,
   AlertTriangle,
   ClipboardList,
+  Coins,
+  Star,
   X,
 } from "lucide-react";
 
@@ -225,7 +227,28 @@ function TasksPageContent() {
         window.dispatchEvent(
           new CustomEvent("gamification:update", { detail: data.gamification }),
         );
-        toast.success(`+10 XP · Nv. ${data.gamification.level}`);
+      }
+
+      const xpEarned = Number(data.xpEarned ?? 0);
+      const coinsEarned = Number(data.coinsEarned ?? 0);
+      if (data.rewardGranted && (xpEarned > 0 || coinsEarned > 0)) {
+        toast.success(
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {xpEarned > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Star className="h-3.5 w-3.5 text-yellow-200" aria-hidden />
+                +{xpEarned} XP
+              </span>
+            )}
+            {xpEarned > 0 && coinsEarned > 0 && <span aria-hidden>·</span>}
+            {coinsEarned > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Coins className="h-3.5 w-3.5 text-amber-200" aria-hidden />
+                +{coinsEarned} moedas
+              </span>
+            )}
+          </span>,
+        );
       }
 
       notifyUnlockedAchievements(data.unlockedAchievements);
