@@ -154,6 +154,81 @@ export async function debitCoinsInAdapter(
   return currentCoins;
 }
 
+export type AdminCoinAdjustmentInput = {
+  userId: number;
+  amount: number;
+  reason: string;
+  idempotencyKey: string;
+};
+
+export type AdminCoinAdjustmentResult = {
+  before: number;
+  after: number;
+  applied: boolean;
+};
+
+export async function applyAdminCoinAdjustmentWithStore(
+  store: CoinStore,
+  input: AdminCoinAdjustmentInput,
+): Promise<AdminCoinAdjustmentResult> {
+  if (!Number.isInteger(input.userId) || input.userId <= 0) {
+    throw new Error("userId deve ser um inteiro positivo");
+  }
+  if (!Number.isInteger(input.amount) || input.amount === 0) {
+    throw new Error("amount deve ser um inteiro diferente de zero");
+  }
+  if (!input.reason.trim()) {
+    throw new Error("reason é obrigatório");
+  }
+  if (!input.idempotencyKey.trim()) {
+    throw new Error("idempotencyKey é obrigatória");
+  }
+
+  return store.withUserTransaction(input.userId, async (adapter) => {
+    const before = await adapter.lockUserCoins(input.userId);
+    if (before === null) {
+      throw new Error("Usuário não encontrado");
+    }
+
+    const alreadyProcessed = await adapter.hasTransactionByKey(
+      input.idempotencyKey,
+    );
+    if (alreadyProcessed) {
+      return { before, after: before, applied: false };
+    }
+
+    if (input.amount < 0 && before < -input.amount) {
+      throw new InsufficientCoinsError(before, -input.amount);
+    }
+
+    const opts: CoinTransactionOpts = {
+      referenceType: "admin_adjust",
+      referenceId: String(input.userId),
+      description: input.reason,
+    };
+
+    const after =
+      input.amount > 0
+        ? await creditCoinsInAdapter(
+            adapter,
+            input.userId,
+            input.amount,
+            "admin_adjust",
+            input.idempotencyKey,
+            opts,
+          )
+        : await debitCoinsInAdapter(
+            adapter,
+            input.userId,
+            -input.amount,
+            input.idempotencyKey,
+            { ...opts, type: "admin_adjust" },
+          );
+
+    return { before, after, applied: after !== before };
+  });
+}
+
 export async function creditCoinsWithStore(
   store: CoinStore,
   userId: number,
