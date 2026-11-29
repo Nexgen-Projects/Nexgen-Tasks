@@ -1,4 +1,3 @@
-import type { PrismaClient } from "../generated/prisma/client";
 import type {
   AchievementCategory,
   AchievementIcon,
@@ -8,7 +7,7 @@ import type {
 
 const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 const MS_PER_DAY = 86_400_000;
-const XP_PER_LEVEL = 100;
+export const ACHIEVEMENT_XP_PER_LEVEL = 100;
 
 export function resolveTimezone(candidate: string | null | undefined): string {
   if (!candidate) return DEFAULT_TIMEZONE;
@@ -113,6 +112,42 @@ export type EvaluationResult = {
   progress: number;
 };
 
+export type RawUserAchievementInputs = {
+  userId: number;
+  level: number;
+  xpPoints: number;
+  longestStreak: number;
+  streakCount: number;
+  timezone: string | null | undefined;
+  totalTasksCompleted: number;
+  totalAiQueries: number;
+  totalShopPurchases: number;
+  totalXpSpent: number;
+  peakOverdueTasks: number;
+  achievementsXpEnabled: boolean;
+  completedTasksTotal: number;
+  urgentCompletedCount: number;
+  completedTasksWithDate: Array<{
+    data_conclusao: Date | null;
+    data_prazo: Date | null;
+  }>;
+  tasksWithDeadline: Array<{
+    createdAt: Date | null;
+    data_prazo: Date | null;
+  }>;
+  pendingWithDeadline: Array<{
+    data_prazo: Date | null;
+  }>;
+  backlogCompletedCount: number;
+  completedWeeklySyncs: Array<{
+    scheduledDate: Date;
+  }>;
+  streakHistoryRows: Array<{
+    activityDate: Date;
+  }>;
+  now?: Date;
+};
+
 export type UserAchievementMetrics = {
   userId: number;
   level: number;
@@ -126,6 +161,8 @@ export type UserAchievementMetrics = {
   totalShopPurchases: number;
   totalXpSpent: number;
   peakOverdueTasks: number;
+  previousPeakOverdueTasks: number;
+  achievementsXpEnabled: boolean;
   currentOverdueCount: number;
   pendingDueTodayOrOverdueCount: number;
   completedTodayCount: number;
@@ -144,91 +181,15 @@ export type UserAchievementMetrics = {
   midnight: boolean;
 };
 
-export async function loadUserAchievementMetrics(
-  client: PrismaClient,
-  userId: number,
-): Promise<UserAchievementMetrics | null> {
-  const usuario = await client.usuario.findUnique({
-    where: { id_usuario: userId },
-    select: {
-      longestStreak: true,
-      streakCount: true,
-      level: true,
-      xpPoints: true,
-      timezone: true,
-      totalTasksCompleted: true,
-      totalAiQueries: true,
-      totalShopPurchases: true,
-      totalXpSpent: true,
-      peakOverdueTasks: true,
-    },
-  });
-
-  if (!usuario) return null;
-
-  const tz = resolveTimezone(usuario.timezone);
-  const todayKey = getDateKeyInTimezone(new Date(), tz);
-
-  const [
-    completedTasksTotal,
-    urgentCompletedCount,
-    completedTasksWithDate,
-    tasksWithDeadline,
-    pendingWithDeadline,
-    backlogCompletedCount,
-    completedWeeklySyncs,
-    streakHistoryRows,
-  ] = await Promise.all([
-    client.tarefa.count({
-      where: { id_usuario: userId, estado_tarefa: "Finalizada" },
-    }),
-    client.tarefa.count({
-      where: {
-        id_usuario: userId,
-        estado_tarefa: "Finalizada",
-        prioridade: "Urgente",
-      },
-    }),
-    client.tarefa.findMany({
-      where: {
-        id_usuario: userId,
-        estado_tarefa: "Finalizada",
-        data_conclusao: { not: null },
-      },
-      select: { data_conclusao: true, data_prazo: true },
-    }),
-    client.tarefa.findMany({
-      where: { id_usuario: userId, data_prazo: { not: null } },
-      select: { createdAt: true, data_prazo: true },
-    }),
-    client.tarefa.findMany({
-      where: {
-        id_usuario: userId,
-        estado_tarefa: { not: "Finalizada" },
-        data_prazo: { not: null },
-      },
-      select: { data_prazo: true },
-    }),
-    client.backlogGoal.count({
-      where: { userId, status: "COMPLETED" },
-    }),
-    client.weeklyTaskTodoSync.findMany({
-      where: {
-        weeklyTask: { userId },
-        tarefa: { estado_tarefa: "Finalizada" },
-      },
-      select: { scheduledDate: true },
-    }),
-    client.streakHistory.findMany({
-      where: { userId },
-      select: { activityDate: true },
-      orderBy: { activityDate: "asc" },
-    }),
-  ]);
+export function computeMetricsFromRawData(
+  input: RawUserAchievementInputs,
+): UserAchievementMetrics {
+  const tz = resolveTimezone(input.timezone);
+  const todayKey = getDateKeyInTimezone(input.now ?? new Date(), tz);
 
   // Datas únicas ordenadas em streak_history para detectar queda após 7+ dias
   const uniqueHistoryKeys: string[] = [];
-  for (const row of streakHistoryRows) {
+  for (const row of input.streakHistoryRows) {
     const key = dateOnlyKey(row.activityDate);
     if (uniqueHistoryKeys.at(-1) !== key) {
       uniqueHistoryKeys.push(key);
@@ -240,7 +201,9 @@ export async function loadUserAchievementMetrics(
   for (let i = 0; i < uniqueHistoryKeys.length; i += 1) {
     if (i === 0) {
       currentRun = 1;
-    } else if (calendarDaysDiff(uniqueHistoryKeys[i - 1], uniqueHistoryKeys[i]) === 1) {
+    } else if (
+      calendarDaysDiff(uniqueHistoryKeys[i - 1], uniqueHistoryKeys[i]) === 1
+    ) {
       currentRun += 1;
     } else {
       runs.push(currentRun);
@@ -263,7 +226,7 @@ export async function loadUserAchievementMetrics(
   let friday13 = false;
   let midnight = false;
 
-  for (const t of completedTasksWithDate) {
+  for (const t of input.completedTasksWithDate) {
     if (!t.data_conclusao) continue;
 
     const completedKey = getDateKeyInTimezone(t.data_conclusao, tz);
@@ -295,9 +258,10 @@ export async function loadUserAchievementMetrics(
   }
   const completedTodayCount = tasksByDay.get(todayKey) ?? 0;
 
+  // Regras baseadas em createdAt ignoram tarefas anteriores à migration (createdAt === null)
   let plannerCount = 0;
-  for (const t of tasksWithDeadline) {
-    if (!t.data_prazo) continue;
+  for (const t of input.tasksWithDeadline) {
+    if (!t.createdAt || !t.data_prazo) continue;
     const createdKey = getDateKeyInTimezone(t.createdAt, tz);
     const dueKey = dateOnlyKey(t.data_prazo);
     if (calendarDaysDiff(createdKey, dueKey) >= 7) {
@@ -307,7 +271,7 @@ export async function loadUserAchievementMetrics(
 
   let currentOverdueCount = 0;
   let pendingDueTodayOrOverdueCount = 0;
-  for (const t of pendingWithDeadline) {
+  for (const t of input.pendingWithDeadline) {
     if (!t.data_prazo) continue;
     const dueKey = dateOnlyKey(t.data_prazo);
     if (dueKey < todayKey) currentOverdueCount += 1;
@@ -315,42 +279,41 @@ export async function loadUserAchievementMetrics(
   }
 
   const effectivePeakOverdue = Math.max(
-    usuario.peakOverdueTasks,
+    input.peakOverdueTasks,
     currentOverdueCount,
   );
-  if (effectivePeakOverdue > usuario.peakOverdueTasks) {
-    await client.usuario.update({
-      where: { id_usuario: userId },
-      data: { peakOverdueTasks: effectivePeakOverdue },
-    });
-  }
 
   const weeklyWeeks = new Set<string>();
-  for (const sync of completedWeeklySyncs) {
+  for (const sync of input.completedWeeklySyncs) {
     weeklyWeeks.add(startOfWeekKey(dateOnlyKey(sync.scheduledDate)));
   }
 
   return {
-    userId,
-    level: usuario.level,
-    xpPoints: usuario.xpPoints,
-    longestStreak: usuario.longestStreak,
-    streakCount: usuario.streakCount,
+    userId: input.userId,
+    level: input.level,
+    xpPoints: input.xpPoints,
+    longestStreak: input.longestStreak,
+    streakCount: input.streakCount,
     activeDays: uniqueHistoryKeys.length,
-    totalTasksCompleted: Math.max(usuario.totalTasksCompleted, completedTasksTotal),
-    urgentCompletedCount,
-    totalAiQueries: usuario.totalAiQueries,
-    totalShopPurchases: usuario.totalShopPurchases,
-    totalXpSpent: usuario.totalXpSpent,
+    totalTasksCompleted: Math.max(
+      input.totalTasksCompleted,
+      input.completedTasksTotal,
+    ),
+    urgentCompletedCount: input.urgentCompletedCount,
+    totalAiQueries: input.totalAiQueries,
+    totalShopPurchases: input.totalShopPurchases,
+    totalXpSpent: input.totalXpSpent,
     peakOverdueTasks: effectivePeakOverdue,
+    previousPeakOverdueTasks: input.peakOverdueTasks,
+    achievementsXpEnabled: input.achievementsXpEnabled,
     currentOverdueCount,
     pendingDueTodayOrOverdueCount,
     completedTodayCount,
     maxTasksSingleDay,
     onTimeCount,
     plannerCount,
-    backlogCompletedCount,
-    weeklyCompletedCount: completedWeeklySyncs.length,
+    backlogCompletedCount: input.backlogCompletedCount,
+    weeklyCompletedCount: input.completedWeeklySyncs.length,
     distinctWeeklyCompletedWeeks: weeklyWeeks.size,
     phoenixEligible,
     earlyBird,
@@ -484,95 +447,151 @@ export function evaluateAchievementCode(
   }
 }
 
-export async function syncAchievementsWithClient(
-  client: PrismaClient,
+export type CatalogAchievementRecord = {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  color: string | null;
+  rarity: string;
+  target: number;
+  xpReward: number;
+};
+
+export type AchievementInsertInput = {
+  achievementId: string;
+  code: string;
+  progressSnapshot: number;
+};
+
+export type AchievementSyncTxStore = {
+  loadMetrics: (userId: number) => Promise<UserAchievementMetrics | null>;
+  getActiveCatalog: () => Promise<CatalogAchievementRecord[]>;
+  getUnlockedAchievementIds: (userId: number) => Promise<Set<string>>;
+  updatePeakOverdue?: (userId: number, peak: number) => Promise<void>;
+  /**
+   * Deve usar `ON CONFLICT ("id_usuario", "achievement_id") DO NOTHING RETURNING`
+   * e retornar apenas os `achievementId`s efetivamente inseridos nesta chamada.
+   */
+  insertAchievementsOnConflictDoNothing: (
+    userId: number,
+    items: AchievementInsertInput[],
+    unlockedAt: Date,
+  ) => Promise<string[]>;
+  incrementXpAndUpdateLevel: (
+    userId: number,
+    xpIncrement: number,
+  ) => Promise<{ xpPoints: number; level: number }>;
+};
+
+export type AchievementSyncStore = {
+  withUserLock: <T>(
+    userId: number,
+    fn: (tx: AchievementSyncTxStore) => Promise<T>,
+  ) => Promise<T>;
+};
+
+export async function runAchievementSync(
+  store: AchievementSyncStore,
   userId: number,
-  options: { grantXp?: boolean } = { grantXp: true },
+  options: { grantXp?: boolean; now?: Date } = {},
 ): Promise<UnlockedAchievement[]> {
-  const grantXp = options.grantXp ?? true;
-  const [metrics, catalog, existing] = await Promise.all([
-    loadUserAchievementMetrics(client, userId),
-    client.achievement.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: "asc" },
-    }),
-    client.userAchievement.findMany({
-      where: { userId },
-      select: { achievementId: true },
-    }),
-  ]);
+  return store.withUserLock(userId, async (tx) => {
+    const [metrics, catalog, alreadyUnlocked] = await Promise.all([
+      tx.loadMetrics(userId),
+      tx.getActiveCatalog(),
+      tx.getUnlockedAchievementIds(userId),
+    ]);
 
-  if (!metrics) return [];
+    if (!metrics) return [];
 
-  const alreadyUnlocked = new Set(existing.map((a) => a.achievementId));
-  const unlockedResults: UnlockedAchievement[] = [];
-  let workingMetrics = metrics;
-
-  // Loop de até 2 passagens para capturar conquistas de nível destravadas por XP de conquista
-  for (let pass = 0; pass < 2; pass += 1) {
-    const newlyUnlocked = catalog.filter((a) => {
-      if (alreadyUnlocked.has(a.id)) return false;
-      return evaluateAchievementCode(a.code, workingMetrics).unlocked;
-    });
-
-    if (newlyUnlocked.length === 0) break;
-
-    const unlockedAt = new Date();
-    await client.userAchievement.createMany({
-      data: newlyUnlocked.map((a) => ({
-        userId,
-        achievementId: a.id,
-        code: a.code,
-        unlockedAt,
-        progressSnapshot: a.target,
-      })),
-      skipDuplicates: true,
-    });
-
-    for (const a of newlyUnlocked) {
-      alreadyUnlocked.add(a.id);
-      unlockedResults.push({
-        id: a.id,
-        code: a.code,
-        name: a.name,
-        title: a.name,
-        description: a.description,
-        category: a.category as AchievementCategory,
-        icon: a.icon as AchievementIcon,
-        color: a.color,
-        rarity: a.rarity as AchievementRarity,
-        xpReward: a.xpReward,
-        unlockedAt: unlockedAt.toISOString(),
-      });
+    if (
+      tx.updatePeakOverdue &&
+      metrics.peakOverdueTasks > metrics.previousPeakOverdueTasks
+    ) {
+      await tx.updatePeakOverdue(userId, metrics.peakOverdueTasks);
     }
 
-    const totalXpReward = newlyUnlocked.reduce(
-      (sum, a) => sum + (a.xpReward > 0 ? a.xpReward : 0),
-      0,
-    );
+    const unlockedResults: UnlockedAchievement[] = [];
+    let workingMetrics = metrics;
 
-    if (!grantXp || totalXpReward <= 0) break;
+    const envDisabled =
+      typeof process !== "undefined" &&
+      process.env?.ACHIEVEMENTS_DISABLE_XP === "true";
+    const xpAllowed =
+      (options.grantXp ?? true) &&
+      workingMetrics.achievementsXpEnabled &&
+      !envDisabled;
 
-    const nextXpPoints = workingMetrics.xpPoints + totalXpReward;
-    const nextLevel = Math.floor(nextXpPoints / XP_PER_LEVEL) + 1;
+    // Até 2 passagens para capturar conquistas de nível desbloqueadas por XP de conquista
+    for (let pass = 0; pass < 2; pass += 1) {
+      const qualifying = catalog.filter((a) => {
+        if (alreadyUnlocked.has(a.id)) return false;
+        return evaluateAchievementCode(a.code, workingMetrics).unlocked;
+      });
 
-    await client.usuario.update({
-      where: { id_usuario: userId },
-      data: {
-        xpPoints: nextXpPoints,
-        level: nextLevel,
-      },
-    });
+      if (qualifying.length === 0) break;
 
-    const leveledUp = nextLevel > workingMetrics.level;
-    workingMetrics = {
-      ...workingMetrics,
-      xpPoints: nextXpPoints,
-      level: nextLevel,
-    };
+      const unlockedAt = options.now ?? new Date();
+      const insertedIds = await tx.insertAchievementsOnConflictDoNothing(
+        userId,
+        qualifying.map((a) => ({
+          achievementId: a.id,
+          code: a.code,
+          progressSnapshot: a.target,
+        })),
+        unlockedAt,
+      );
 
-    if (!leveledUp) break;
-  }
+      const insertedIdSet = new Set(insertedIds);
+      const actuallyInserted = qualifying.filter((a) => insertedIdSet.has(a.id));
 
-  return unlockedResults;
+      for (const a of qualifying) {
+        alreadyUnlocked.add(a.id);
+      }
+
+      if (actuallyInserted.length === 0) break;
+
+      for (const a of actuallyInserted) {
+        unlockedResults.push({
+          id: a.id,
+          code: a.code,
+          name: a.name,
+          title: a.name,
+          description: a.description,
+          category: a.category as AchievementCategory,
+          icon: a.icon as AchievementIcon,
+          color: a.color,
+          rarity: a.rarity as AchievementRarity,
+          xpReward: xpAllowed ? a.xpReward : 0,
+          unlockedAt: unlockedAt.toISOString(),
+        });
+      }
+
+      const totalXpReward = actuallyInserted.reduce(
+        (sum, a) => sum + (a.xpReward > 0 ? a.xpReward : 0),
+        0,
+      );
+
+      if (!xpAllowed || totalXpReward <= 0) break;
+
+      const updatedUser = await tx.incrementXpAndUpdateLevel(
+        userId,
+        totalXpReward,
+      );
+      const leveledUp = updatedUser.level > workingMetrics.level;
+
+      workingMetrics = {
+        ...workingMetrics,
+        xpPoints: updatedUser.xpPoints,
+        level: updatedUser.level,
+      };
+
+      if (!leveledUp) break;
+    }
+
+    return unlockedResults;
+  });
 }

@@ -1,3 +1,4 @@
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type {
   AchievementCategory,
@@ -6,9 +7,13 @@ import type {
   UnlockedAchievement,
 } from "@/lib/achievements-catalog";
 import {
+  ACHIEVEMENT_XP_PER_LEVEL,
+  computeMetricsFromRawData,
   evaluateAchievementCode,
-  loadUserAchievementMetrics,
-  syncAchievementsWithClient,
+  runAchievementSync,
+  type AchievementInsertInput,
+  type AchievementSyncStore,
+  type UserAchievementMetrics,
 } from "@/lib/achievements-engine";
 
 export type AchievementCatalogWithStatus = {
@@ -31,14 +36,223 @@ export type AchievementCatalogWithStatus = {
   isNew: boolean;
 };
 
+type PrismaQueryable = Pick<
+  PrismaClient,
+  | "usuario"
+  | "tarefa"
+  | "backlogGoal"
+  | "weeklyTaskTodoSync"
+  | "streakHistory"
+  | "achievement"
+  | "userAchievement"
+  | "$queryRaw"
+  | "$executeRaw"
+>;
+
+export async function loadUserAchievementMetrics(
+  client: PrismaQueryable,
+  userId: number,
+): Promise<UserAchievementMetrics | null> {
+  const usuario = await client.usuario.findUnique({
+    where: { id_usuario: userId },
+    select: {
+      longestStreak: true,
+      streakCount: true,
+      level: true,
+      xpPoints: true,
+      timezone: true,
+      totalTasksCompleted: true,
+      totalAiQueries: true,
+      totalShopPurchases: true,
+      totalXpSpent: true,
+      peakOverdueTasks: true,
+      achievementsXpEnabled: true,
+    },
+  });
+
+  if (!usuario) return null;
+
+  const [
+    completedTasksTotal,
+    urgentCompletedCount,
+    completedTasksWithDate,
+    tasksWithDeadline,
+    pendingWithDeadline,
+    backlogCompletedCount,
+    completedWeeklySyncs,
+    streakHistoryRows,
+  ] = await Promise.all([
+    client.tarefa.count({
+      where: { id_usuario: userId, estado_tarefa: "Finalizada" },
+    }),
+    client.tarefa.count({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: "Finalizada",
+        prioridade: "Urgente",
+      },
+    }),
+    client.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: "Finalizada",
+        data_conclusao: { not: null },
+      },
+      select: { data_conclusao: true, data_prazo: true },
+    }),
+    client.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        createdAt: { not: null },
+        data_prazo: { not: null },
+      },
+      select: { createdAt: true, data_prazo: true },
+    }),
+    client.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: { not: "Finalizada" },
+        data_prazo: { not: null },
+      },
+      select: { data_prazo: true },
+    }),
+    client.backlogGoal.count({
+      where: { userId, status: "COMPLETED" },
+    }),
+    client.weeklyTaskTodoSync.findMany({
+      where: {
+        weeklyTask: { userId },
+        tarefa: { estado_tarefa: "Finalizada" },
+      },
+      select: { scheduledDate: true },
+    }),
+    client.streakHistory.findMany({
+      where: { userId },
+      select: { activityDate: true },
+      orderBy: { activityDate: "asc" },
+    }),
+  ]);
+
+  return computeMetricsFromRawData({
+    userId,
+    level: usuario.level,
+    xpPoints: usuario.xpPoints,
+    longestStreak: usuario.longestStreak,
+    streakCount: usuario.streakCount,
+    timezone: usuario.timezone,
+    totalTasksCompleted: usuario.totalTasksCompleted,
+    totalAiQueries: usuario.totalAiQueries,
+    totalShopPurchases: usuario.totalShopPurchases,
+    totalXpSpent: usuario.totalXpSpent,
+    peakOverdueTasks: usuario.peakOverdueTasks,
+    achievementsXpEnabled: usuario.achievementsXpEnabled,
+    completedTasksTotal,
+    urgentCompletedCount,
+    completedTasksWithDate,
+    tasksWithDeadline,
+    pendingWithDeadline,
+    backlogCompletedCount,
+    completedWeeklySyncs,
+    streakHistoryRows,
+  });
+}
+
+async function insertAchievementsOnConflictDoNothing(
+  client: PrismaQueryable,
+  userId: number,
+  items: AchievementInsertInput[],
+  unlockedAt: Date,
+): Promise<string[]> {
+  if (items.length === 0) return [];
+
+  const rows = items.map(
+    (item) =>
+      Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${item.achievementId}::uuid, ${item.code}::text, ${unlockedAt}::timestamp, ${item.progressSnapshot}::integer)`,
+  );
+
+  const inserted = await client.$queryRaw<Array<{ achievement_id: string }>>(
+    Prisma.sql`
+      INSERT INTO "user_achievement" (
+        "id",
+        "id_usuario",
+        "achievement_id",
+        "code",
+        "unlocked_at",
+        "progress_snapshot"
+      )
+      VALUES ${Prisma.join(rows)}
+      ON CONFLICT ("id_usuario", "achievement_id") DO NOTHING
+      RETURNING "achievement_id"::text AS "achievement_id"
+    `,
+  );
+
+  return inserted.map((r) => r.achievement_id);
+}
+
+export function createPrismaAchievementSyncStore(
+  client: PrismaClient,
+): AchievementSyncStore {
+  return {
+    withUserLock: async (userId, fn) =>
+      client.$transaction(async (tx) => {
+        // Lock transacional por usuário evita race conditions em incrementos concorrentes de XP/nível
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::bigint)`;
+
+        return fn({
+          loadMetrics: (uid) => loadUserAchievementMetrics(tx, uid),
+          getActiveCatalog: () =>
+            tx.achievement.findMany({
+              where: { isActive: true },
+              orderBy: { sortOrder: "asc" },
+            }),
+          getUnlockedAchievementIds: async (uid) => {
+            const existing = await tx.userAchievement.findMany({
+              where: { userId: uid },
+              select: { achievementId: true },
+            });
+            return new Set(existing.map((e) => e.achievementId));
+          },
+          updatePeakOverdue: async (uid, peak) => {
+            await tx.usuario.update({
+              where: { id_usuario: uid },
+              data: { peakOverdueTasks: peak },
+            });
+          },
+          insertAchievementsOnConflictDoNothing: (uid, items, unlockedAt) =>
+            insertAchievementsOnConflictDoNothing(tx, uid, items, unlockedAt),
+          incrementXpAndUpdateLevel: async (uid, xpIncrement) => {
+            const updated = await tx.usuario.update({
+              where: { id_usuario: uid },
+              data: { xpPoints: { increment: xpIncrement } },
+              select: { xpPoints: true, level: true },
+            });
+            const nextLevel =
+              Math.floor(updated.xpPoints / ACHIEVEMENT_XP_PER_LEVEL) + 1;
+            if (nextLevel !== updated.level) {
+              return tx.usuario.update({
+                where: { id_usuario: uid },
+                data: { level: nextLevel },
+                select: { xpPoints: true, level: true },
+              });
+            }
+            return updated;
+          },
+        });
+      }),
+  };
+}
+
 /**
  * Avalia e persiste conquistas para o usuário a partir do catálogo no banco.
- * Concede XP para conquistas novas com xpReward > 0 e recalcula o nível.
+ * Usa lock transacional + ON CONFLICT (id_usuario, achievement_id) DO NOTHING RETURNING
+ * para garantir idempotência e nunca duplicar XP sob concorrência.
  */
 export async function syncAchievements(
   userId: number,
 ): Promise<UnlockedAchievement[]> {
-  return syncAchievementsWithClient(prisma, userId, { grantXp: true });
+  return runAchievementSync(createPrismaAchievementSyncStore(prisma), userId, {
+    grantXp: true,
+  });
 }
 
 export async function getAchievementsCatalogForUser(userId: number): Promise<{

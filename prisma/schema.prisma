@@ -39,6 +39,7 @@ model Usuario {
   totalShopPurchases  Int @default(0) @map("total_shop_purchases")
   totalXpSpent        Int @default(0) @map("total_xp_spent")
   peakOverdueTasks    Int @default(0) @map("peak_overdue_tasks")
+  achievementsXpEnabled Boolean @default(true) @map("achievements_xp_enabled")
   data_criacao DateTime? @default(now())
   tarefas      Tarefa[]
   weeklyTasks  WeeklyTask[]
@@ -61,7 +62,8 @@ model Tarefa {
   ordem         Int       @default(0)
   // Momento (UTC) em que a tarefa foi concluída; null se pendente ou concluída antes desta coluna existir
   data_conclusao DateTime? @map("data_conclusao")
-  createdAt     DateTime  @default(now()) @map("created_at")
+  // Null para tarefas anteriores à migration; preenchido com now() apenas em novas criações
+  createdAt     DateTime? @default(now()) @map("created_at")
   id_usuario    Int
   usuario       Usuario   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
   weeklyTaskSync WeeklyTaskTodoSync?

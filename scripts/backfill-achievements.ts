@@ -9,20 +9,128 @@
  * - Dry-run por padrão; nunca escreve sem `--apply`.
  * - Nunca concede XP (backfill histórico apenas).
  * - Conquistas baseadas em horário/data de conclusão ignoram tarefas com `data_conclusao` nula.
- * - Idempotente: usa `createMany` com `skipDuplicates: true`.
+ * - Regras baseadas em `created_at` (ex.: `planner`) ignoram tarefas anteriores à migration (`created_at` nulo).
+ * - Idempotente: usa `ON CONFLICT ("id_usuario", "achievement_id") DO NOTHING RETURNING`.
+ * - Habilita `usuario.achievements_xp_enabled = true` ao concluir no modo `--apply`,
+ *   liberando recompensas em XP apenas para desbloqueios futuros.
  * - Falha com erro claro se algum `code` do catálogo local não existir na tabela `achievement`.
  */
 
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { ACHIEVEMENT_CATALOG } from "../src/lib/achievements-catalog";
 import {
+  computeMetricsFromRawData,
   evaluateAchievementCode,
-  loadUserAchievementMetrics,
 } from "../src/lib/achievements-engine";
 
 const isApply = process.argv.includes("--apply");
+
+async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
+  const usuario = await prisma.usuario.findUnique({
+    where: { id_usuario: userId },
+    select: {
+      longestStreak: true,
+      streakCount: true,
+      level: true,
+      xpPoints: true,
+      timezone: true,
+      totalTasksCompleted: true,
+      totalAiQueries: true,
+      totalShopPurchases: true,
+      totalXpSpent: true,
+      peakOverdueTasks: true,
+      achievementsXpEnabled: true,
+    },
+  });
+
+  if (!usuario) return null;
+
+  const [
+    completedTasksTotal,
+    urgentCompletedCount,
+    completedTasksWithDate,
+    tasksWithDeadline,
+    pendingWithDeadline,
+    backlogCompletedCount,
+    completedWeeklySyncs,
+    streakHistoryRows,
+  ] = await Promise.all([
+    prisma.tarefa.count({
+      where: { id_usuario: userId, estado_tarefa: "Finalizada" },
+    }),
+    prisma.tarefa.count({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: "Finalizada",
+        prioridade: "Urgente",
+      },
+    }),
+    prisma.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: "Finalizada",
+        data_conclusao: { not: null },
+      },
+      select: { data_conclusao: true, data_prazo: true },
+    }),
+    prisma.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        createdAt: { not: null },
+        data_prazo: { not: null },
+      },
+      select: { createdAt: true, data_prazo: true },
+    }),
+    prisma.tarefa.findMany({
+      where: {
+        id_usuario: userId,
+        estado_tarefa: { not: "Finalizada" },
+        data_prazo: { not: null },
+      },
+      select: { data_prazo: true },
+    }),
+    prisma.backlogGoal.count({
+      where: { userId, status: "COMPLETED" },
+    }),
+    prisma.weeklyTaskTodoSync.findMany({
+      where: {
+        weeklyTask: { userId },
+        tarefa: { estado_tarefa: "Finalizada" },
+      },
+      select: { scheduledDate: true },
+    }),
+    prisma.streakHistory.findMany({
+      where: { userId },
+      select: { activityDate: true },
+      orderBy: { activityDate: "asc" },
+    }),
+  ]);
+
+  return computeMetricsFromRawData({
+    userId,
+    level: usuario.level,
+    xpPoints: usuario.xpPoints,
+    longestStreak: usuario.longestStreak,
+    streakCount: usuario.streakCount,
+    timezone: usuario.timezone,
+    totalTasksCompleted: usuario.totalTasksCompleted,
+    totalAiQueries: usuario.totalAiQueries,
+    totalShopPurchases: usuario.totalShopPurchases,
+    totalXpSpent: usuario.totalXpSpent,
+    peakOverdueTasks: usuario.peakOverdueTasks,
+    achievementsXpEnabled: usuario.achievementsXpEnabled,
+    completedTasksTotal,
+    urgentCompletedCount,
+    completedTasksWithDate,
+    tasksWithDeadline,
+    pendingWithDeadline,
+    backlogCompletedCount,
+    completedWeeklySyncs,
+    streakHistoryRows,
+  });
+}
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
@@ -52,25 +160,26 @@ async function main() {
 
     if (missingCodes.length > 0) {
       throw new Error(
-        `Catálogo incompleto no banco: execute a migration/seed antes do backfill. Codes ausentes: ${missingCodes.join(", ")}`,
+        `Catálogo incompleto no banco: execute prisma/seed-achievements.ts antes do backfill. Codes ausentes: ${missingCodes.join(", ")}`,
       );
     }
 
     console.log(`Catálogo ativo no banco: ${catalogInDb.length} conquistas`);
 
     const usuarios = await prisma.usuario.findMany({
-      select: { id_usuario: true, email: true },
+      select: { id_usuario: true, email: true, achievementsXpEnabled: true },
       orderBy: { id_usuario: "asc" },
     });
     console.log(`Usuários encontrados: ${usuarios.length}\n`);
 
     let totalWouldUnlock = 0;
+    let totalInserted = 0;
     let totalSkippedErrors = 0;
 
     for (const usuario of usuarios) {
       const userId = usuario.id_usuario;
       const [metrics, existingUnlocked] = await Promise.all([
-        loadUserAchievementMetrics(prisma, userId),
+        loadMetricsForBackfill(prisma, userId),
         prisma.userAchievement.findMany({
           where: { userId },
           select: { achievementId: true },
@@ -110,37 +219,61 @@ async function main() {
         }
       }
 
-      if (toUnlock.length === 0) continue;
+      if (toUnlock.length > 0) {
+        totalWouldUnlock += toUnlock.length;
+        console.log(
+          `userId=${userId} (${usuario.email}): would_unlock=${toUnlock.length} [${toUnlock.map((a) => a.code).join(", ")}]`,
+        );
 
-      totalWouldUnlock += toUnlock.length;
-      console.log(
-        `userId=${userId} (${usuario.email}): would_unlock=${toUnlock.length} [${toUnlock.map((a) => a.code).join(", ")}]`,
-      );
+        if (isApply) {
+          const unlockedAt = new Date();
+          const rows = toUnlock.map(
+            (a) =>
+              Prisma.sql`(gen_random_uuid(), ${userId}::integer, ${a.achievementId}::uuid, ${a.code}::text, ${unlockedAt}::timestamp, ${a.target}::integer)`,
+          );
+          const inserted = await prisma.$queryRaw<
+            Array<{ achievement_id: string }>
+          >(
+            Prisma.sql`
+              INSERT INTO "user_achievement" (
+                "id",
+                "id_usuario",
+                "achievement_id",
+                "code",
+                "unlocked_at",
+                "progress_snapshot"
+              )
+              VALUES ${Prisma.join(rows)}
+              ON CONFLICT ("id_usuario", "achievement_id") DO NOTHING
+              RETURNING "achievement_id"::text AS "achievement_id"
+            `,
+          );
+          totalInserted += inserted.length;
+        }
+      }
 
-      if (isApply) {
-        const unlockedAt = new Date();
-        await prisma.userAchievement.createMany({
-          data: toUnlock.map((a) => ({
-            userId,
-            achievementId: a.achievementId,
-            code: a.code,
-            unlockedAt,
-            progressSnapshot: a.target,
-          })),
-          skipDuplicates: true,
+      if (isApply && !usuario.achievementsXpEnabled) {
+        await prisma.usuario.update({
+          where: { id_usuario: userId },
+          data: { achievementsXpEnabled: true },
         });
       }
     }
 
     console.log("\nResumo do backfill:");
     console.log(`  Conquistas elegíveis: ${totalWouldUnlock}`);
+    if (isApply) {
+      console.log(`  Inseridas no banco:   ${totalInserted}`);
+    }
     console.log(`  Erros ignorados:      ${totalSkippedErrors}`);
     if (!isApply) {
       console.log(
         "\nNenhuma alteração foi gravada (dry-run). Rode com --apply após fazer backup.",
       );
     } else {
-      console.log("\nBackfill aplicado com sucesso (sem concessão retroativa de XP).");
+      console.log(
+        "\nBackfill aplicado com sucesso (0 XP retroativo; achievements_xp_enabled=true liberado para desbloqueios futuros).",
+      );
     }
   } finally {
     await prisma.$disconnect();

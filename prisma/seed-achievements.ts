@@ -40,6 +40,34 @@ export async function seedAchievements(client: PrismaClient) {
     upserted += 1;
   }
 
+  // Backfill de achievement_id nos registros legados de user_achievement (sem alterar unlocked_at)
+  await client.$executeRaw`
+    UPDATE "user_achievement" ua
+    SET "achievement_id" = a."id"
+    FROM "achievement" a
+    WHERE ua."achievement_id" IS NULL
+      AND ua."code" = a."code"
+  `;
+
+  const unmatched = await client.$queryRaw<Array<{ code: string | null }>>`
+    SELECT DISTINCT "code"
+    FROM "user_achievement"
+    WHERE "achievement_id" IS NULL
+  `;
+
+  if (unmatched.length > 0) {
+    const codes = unmatched.map((row) => row.code ?? "<NULL>").join(", ");
+    throw new Error(
+      `Seed/backfill abortado: code(s) existente(s) em user_achievement não encontrado(s) em ACHIEVEMENT_CATALOG: ${codes}`,
+    );
+  }
+
+  // Garante NOT NULL em achievement_id após o catálogo e o backfill estarem consistentes
+  await client.$executeRaw`
+    ALTER TABLE "user_achievement"
+    ALTER COLUMN "achievement_id" SET NOT NULL
+  `;
+
   return upserted;
 }
 
@@ -61,7 +89,9 @@ if (isCliExecution) {
 
   seedAchievements(prisma)
     .then((count) => {
-      console.log(`Seed de conquistas concluído: ${count} itens sincronizados.`);
+      console.log(
+        `Seed concluído: ${count} conquistas sincronizadas e user_achievement.achievement_id validado como NOT NULL.`,
+      );
     })
     .catch((error) => {
       console.error("Erro ao executar seed de conquistas:", error);
