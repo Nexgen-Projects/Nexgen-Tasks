@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
 
 export const XP_PER_TASK_COMPLETION = 10;
 export const XP_PER_LEVEL = 100;
@@ -25,15 +26,6 @@ function dateKeyToDate(dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number);
 
   return new Date(year, month - 1, day);
-}
-
-function differenceInCalendarDays(fromDateKey: string, toDateKey: string) {
-  const [fromYear, fromMonth, fromDay] = fromDateKey.split("-").map(Number);
-  const [toYear, toMonth, toDay] = toDateKey.split("-").map(Number);
-  const fromTime = Date.UTC(fromYear, fromMonth - 1, fromDay);
-  const toTime = Date.UTC(toYear, toMonth - 1, toDay);
-
-  return Math.round((toTime - fromTime) / 86_400_000);
 }
 
 export function buildGamificationStats(input: {
@@ -77,22 +69,14 @@ export async function applyTaskCompletionReward(userId: number) {
   const lastActiveDayKey = usuario.lastActiveDay
     ? getDateKey(usuario.lastActiveDay)
     : null;
-  const daysSinceLastActivity = lastActiveDayKey
-    ? differenceInCalendarDays(lastActiveDayKey, todayKey)
-    : null;
 
-  const isFirstTaskOfDay =
-    daysSinceLastActivity === null || daysSinceLastActivity !== 0;
-
-  let nextStreakCount = usuario.streakCount;
-
-  if (daysSinceLastActivity === 0) {
-    nextStreakCount = Math.max(1, usuario.streakCount);
-  } else if (daysSinceLastActivity === 1) {
-    nextStreakCount = usuario.streakCount + 1;
-  } else {
-    nextStreakCount = 1;
-  }
+  const { isFirstTaskOfDay, nextStreakCount, nextLongestStreak } =
+    computeTaskCompletionStreakUpdate({
+      streakCount: usuario.streakCount,
+      longestStreak: usuario.longestStreak,
+      lastActiveDayKey,
+      todayKey,
+    });
 
   const now = new Date();
   const hasActiveXpMultiplier =
@@ -104,7 +88,6 @@ export async function applyTaskCompletionReward(userId: number) {
 
   const nextXpPoints = usuario.xpPoints + rewardXp;
   const nextLevel = Math.floor(nextXpPoints / XP_PER_LEVEL) + 1;
-  const nextLongestStreak = Math.max(usuario.longestStreak, nextStreakCount);
 
   const updatedUsuario = await prisma.usuario.update({
     where: { id_usuario: userId },
