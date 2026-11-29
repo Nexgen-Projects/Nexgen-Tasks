@@ -109,4 +109,22 @@ describe("regras de servidor para temas", () => {
     assert.match(selectTheme, /unlockedThemes: true, level: true/);
     assert.match(selectTheme, /isThemeUnlocked\(theme, usuario\)/);
   });
+
+  it("remove a compra de temas e apresenta o desbloqueio por nível na loja", () => {
+    const actions = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/actions.ts"),
+      "utf8",
+    );
+    const shop = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/page.tsx"),
+      "utf8",
+    );
+
+    assert.doesNotMatch(actions, /purchaseTheme/);
+    assert.doesNotMatch(shop, /purchaseTheme|theme\.cost/);
+    assert.match(shop, /THEME_CATALOG/);
+    assert.match(shop, /isThemeUnlocked\(theme\.id, state\)/);
+    assert.match(shop, /Faltam \{levelsRemaining\}/);
+    assert.match(shop, /<Lock /);
+  });
 });

@@ -5,6 +5,7 @@ import {
   BrainCircuit,
   Coins,
   Eye,
+  Lock,
   Menu,
   Shield,
   Snowflake,
@@ -20,7 +21,6 @@ import {
   equipTheme,
   purchaseAdvancedAi,
   purchaseStreakFreeze,
-  purchaseTheme,
 } from "./actions";
 import NexgenLogo from "@/components/NexgenLogo";
 import Sidebar from "@/components/Sidebar";
@@ -29,12 +29,15 @@ import {
   notifyUnlockedThemes,
 } from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
-import type { ThemeCatalogEntry } from "@/lib/themes";
+import {
+  isThemeUnlocked,
+  THEME_CATALOG,
+  type ThemeCatalogEntry,
+  type ThemeId,
+} from "@/lib/themes";
 import { useSession } from "next-auth/react";
 
 const SHOP_ITEM_COST = 500;
-
-type ThemeKey = "default" | "emerald" | "cyberpunk" | "dracula";
 
 interface UserShopState {
   coins: number;
@@ -129,7 +132,7 @@ async function buyXpMultiplierAction(purchaseUuid: string) {
 
 export default function LojaPage() {
   const router = useRouter();
-  const { setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [state, setState] = useState<UserShopState>({
     coins: 0,
     streakShields: 0,
@@ -144,10 +147,10 @@ export default function LojaPage() {
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
   const [buyingMultiplier, setBuyingMultiplier] = useState(false);
-  const [buyingTheme, setBuyingTheme] = useState(false);
+  const [equippingTheme, setEquippingTheme] = useState(false);
   const [buyingFreeze, setBuyingFreeze] = useState(false);
   const [buyingAdvancedAi, setBuyingAdvancedAi] = useState(false);
-  const [previewTheme, setPreviewTheme] = useState<ThemeKey | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const { data: session } = useSession();
 
@@ -238,8 +241,11 @@ export default function LojaPage() {
     }
   }
 
-  async function handleBuyTheme(theme: ThemeKey) {
-    if (state.unlockedThemes.includes(theme)) {
+  async function handleEquipTheme(theme: ThemeId) {
+    if (!isThemeUnlocked(theme, state)) return;
+
+    setEquippingTheme(true);
+    try {
       const result = await equipTheme(theme);
       if (!result.success) {
         toast.error(result.error ?? "Erro ao equipar tema");
@@ -250,24 +256,22 @@ export default function LojaPage() {
         ...prev,
         currentTheme: result.currentTheme ?? prev.currentTheme,
       }));
-      setTheme(theme === "default" ? "light" : theme);
-      toast.success(`Tema ${themeLabel(theme)} equipado`);
-      return;
-    }
-
-    setBuyingTheme(true);
-    try {
-      const purchaseUuid = crypto.randomUUID();
-      const result = await purchaseTheme(theme, purchaseUuid);
-      if (!result.success) {
-        throw new Error(result.error);
-      }
+      setTheme(
+        theme === "default"
+          ? resolvedTheme === "dark"
+            ? "dark"
+            : "default"
+          : theme,
+      );
+      const themeName =
+        THEME_CATALOG.find((entry) => entry.id === theme)?.name ?? "Padrão";
+      toast.success(`Tema ${themeName} equipado`);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Erro ao comprar tema",
+        error instanceof Error ? error.message : "Erro ao equipar tema",
       );
     } finally {
-      setBuyingTheme(false);
+      setEquippingTheme(false);
     }
   }
 
@@ -612,16 +616,28 @@ export default function LojaPage() {
             </article>
           </section>
 
+          <div>
+            <h2 className="text-2xl font-bold text-(--text)">Temas</h2>
+            <p className="mt-1 text-sm text-(--subText)">
+              Desbloqueie temas ao subir de nível. Temas adquiridos antes da
+              mudança continuam disponíveis.
+            </p>
+          </div>
+
           <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
             {themeDefinitions.map((theme) => {
-              const unlocked = state.unlockedThemes.includes(theme.key);
+              const unlocked = isThemeUnlocked(theme.id, state);
               const active =
-                state.currentTheme === theme.key ||
-                (!state.currentTheme && theme.key === "default");
+                state.currentTheme === theme.id ||
+                (!state.currentTheme && theme.id === "default");
+              const levelsRemaining = Math.max(
+                0,
+                theme.requiredLevel - state.level,
+              );
 
               return (
                 <article
-                  key={theme.key}
+                  key={theme.id}
                   className={`rounded-3xl border p-5 shadow-sm ${active ? "border-(--primary)/40 bg-(--primary)/10" : "border-(--subbackground) bg-(--bgcard)"}`}
                 >
                   <div className="flex items-center justify-between">
@@ -631,49 +647,56 @@ export default function LojaPage() {
                       {theme.icon}
                     </div>
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${active ? "bg-(--primary)/20 text-(--primary)" : unlocked ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${active ? "bg-(--primary)/20 text-(--primary)" : unlocked ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}
                     >
-                      {active ? "Ativo" : unlocked ? "Comprado" : "Disponível"}
+                      {!active && !unlocked && (
+                        <Lock className="h-3 w-3" aria-hidden />
+                      )}
+                      {active
+                        ? "Ativo"
+                        : unlocked
+                          ? "Desbloqueado"
+                          : "Bloqueado"}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-xl font-bold text-(--text)">
+                  <h3 className="mt-4 text-xl font-bold text-(--text)">
                     {theme.name}
-                  </h2>
+                  </h3>
                   <p className="mt-2 text-sm leading-6 text-(--subText)">
                     {theme.description}
                   </p>
                   <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                    <p>
-                      Preço: {theme.cost} moedas • {theme.type}
-                    </p>
+                    <p>Nível {theme.requiredLevel}</p>
+                    {!unlocked && (
+                      <p className="mt-1 text-amber-500">
+                        Faltam {levelsRemaining}{" "}
+                        {levelsRemaining === 1 ? "nível" : "níveis"}.
+                      </p>
+                    )}
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setPreviewTheme(theme.key)}
+                      onClick={() => setPreviewTheme(theme.id)}
                       className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground)"
                     >
-                      <Eye className="h-4 w-4" /> Visualizar
+                      <Eye className="h-4 w-4" aria-hidden /> Visualizar
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleBuyTheme(theme.key as ThemeKey)}
+                      onClick={() => void handleEquipTheme(theme.id)}
                       disabled={
-                        buyingTheme ||
-                        loading ||
-                        (!unlocked && !state.isAdmin && state.coins < theme.cost)
+                        active || !unlocked || equippingTheme || loading
                       }
                       className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
                     >
-                      {buyingTheme
-                        ? "Processando..."
-                        : unlocked
-                          ? active
-                            ? "Equipado"
-                            : "Equipar"
-                          : state.isAdmin
-                            ? `Resgatar (Admin)`
-                            : `Comprar (${theme.cost} moedas)`}
+                      {equippingTheme
+                        ? "Equipando..."
+                        : active
+                          ? "Equipado"
+                          : unlocked
+                            ? "Equipar"
+                            : `Nível ${theme.requiredLevel}`}
                     </button>
                   </div>
                 </article>
@@ -730,55 +753,39 @@ export default function LojaPage() {
   );
 }
 
-const themeDefinitions = [
-  {
-    key: "default",
-    name: "Tema Padrão",
+const themeDetails = {
+  default: {
     description:
       "A paleta clássica do Nexgen Tasks com foco em clareza e leitura.",
-    cost: 0,
-    type: "Tema",
-    icon: <Sparkles className="h-6 w-6" />,
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
-  {
-    key: "emerald",
-    name: "Tema Esmeralda",
+  emerald: {
     description:
       "Muda o destaque do app para verde neon com uma sensação de foco e energia.",
-    cost: 1000,
-    type: "Tema",
-    icon: <Sparkles className="h-6 w-6" />,
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
-  {
-    key: "cyberpunk",
-    name: "Tema Cyberpunk",
+  cyberpunk: {
     description:
       "Paleta rosa e roxo neon dramática para uma interface premium e futurista.",
-    cost: 1200,
-    type: "Tema",
-    icon: <Sparkles className="h-6 w-6" />,
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
-  {
-    key: "dracula",
-    name: "Tema Drácula",
+  dracula: {
     description:
       "Uma estética dark suave com detalhes roxo pastel para reduzir fadiga visual.",
-    cost: 800,
-    type: "Tema",
-    icon: <Sparkles className="h-6 w-6" />,
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
-] as const;
+  gold: {
+    description:
+      "Uma paleta obsidiana com detalhes dourados para um visual sofisticado.",
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+};
 
-function themeLabel(theme: ThemeKey | string | null | undefined) {
-  if (!theme || theme === "default") return "Tema padrão";
-  switch (theme) {
-    case "emerald":
-      return "Tema Esmeralda";
-    case "cyberpunk":
-      return "Tema Cyberpunk";
-    case "dracula":
-      return "Tema Drácula";
-    default:
-      return "Tema padrão";
-  }
+const themeDefinitions = THEME_CATALOG.map((theme) => ({
+  ...theme,
+  ...themeDetails[theme.id],
+}));
+
+function themeLabel(theme: ThemeId | string | null | undefined) {
+  return THEME_CATALOG.find((entry) => entry.id === theme)?.name ?? "Padrão";
 }

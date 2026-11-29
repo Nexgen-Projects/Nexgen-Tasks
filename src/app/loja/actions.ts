@@ -46,14 +46,6 @@ async function syncAfterShopPurchase(
   };
 }
 
-export async function purchaseTheme(_theme: string, _purchaseUuid: string) {
-  return {
-    success: false,
-    error: "A compra de temas foi desativada. Desbloqueie temas por nível.",
-    newlyUnlockedThemes: [],
-  };
-}
-
 export async function equipTheme(theme: string) {
   const id_usuario = await getUsuarioId();
   if (!id_usuario) {

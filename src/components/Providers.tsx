@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { SessionProvider, useSession } from "next-auth/react";
 import { ThemeProvider, useTheme } from "next-themes";
+import { THEME_CATALOG } from "@/lib/themes";
 import SplashScreen from "./SplashScreen";
 
 function ThemeSync({ children }: { children: React.ReactNode }) {
@@ -18,9 +19,17 @@ function ThemeSync({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch("/api/theme");
         const data = await res.json();
+        const storedTheme = data.currentTheme;
+        const validTheme = THEME_CATALOG.some(
+          (theme) => theme.id === storedTheme,
+        )
+          ? storedTheme
+          : "default";
 
-        if (data.currentTheme && data.currentTheme !== "default") {
-          setTheme(data.currentTheme);
+        if (validTheme !== "default") {
+          setTheme(validTheme);
+        } else if (storedTheme !== "default") {
+          setTheme("default");
         }
       } catch {
         // ignore theme sync failures

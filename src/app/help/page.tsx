@@ -80,6 +80,12 @@ const faqCategories: FaqCategory[] = [
           "Cada tarefa concluída ou bloco da agenda cumprido concede +10 XP. Ao acumular pontos, você sobe de nível automaticamente no seu painel — acompanhe o progresso na barra ao lado do seu perfil na Sidebar.",
       },
       {
+        id: "themes",
+        question: "Como desbloqueio novos temas?",
+        answer:
+          "Os temas agora são desbloqueados por nível: Padrão no 1, Drácula no 3, Esmeralda no 5, Cyberpunk no 8 e Dourado no 12. Temas comprados antes da mudança continuam disponíveis, e a compra de temas foi desativada.",
+      },
+      {
         id: "streak",
         question: "Como funciona o contador de dias seguidos (Streak)?",
         answer:
