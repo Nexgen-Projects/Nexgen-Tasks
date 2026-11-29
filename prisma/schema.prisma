@@ -66,6 +66,9 @@ model Tarefa {
   ordem         Int       @default(0)
   // Momento (UTC) em que a tarefa foi concluída; null se pendente ou concluída antes desta coluna existir
   data_conclusao DateTime? @map("data_conclusao")
+  // Preenchido atomicamente na PRIMEIRA conclusão. Nunca limpo ao reabrir.
+  // Null = nunca foi concluída ou foi concluída antes desta coluna existir (backfill aplica).
+  rewardedAt    DateTime? @map("rewarded_at")
   // Null para tarefas anteriores à migration; preenchido com now() apenas em novas criações
   createdAt     DateTime? @default(now()) @map("created_at")
   id_usuario    Int
