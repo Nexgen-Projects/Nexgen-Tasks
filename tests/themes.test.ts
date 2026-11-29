@@ -8,6 +8,36 @@ import {
   THEME_CATALOG,
 } from "../src/lib/themes.ts";
 
+function luminance(hex: string) {
+  const channels = hex
+    .replace("#", "")
+    .match(/../g)!
+    .map((channel) => Number.parseInt(channel, 16) / 255)
+    .map((channel) =>
+      channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4,
+    );
+
+  return (
+    0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  );
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const foregroundLuminance = luminance(foreground);
+  const backgroundLuminance = luminance(background);
+  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+  const darker = Math.min(foregroundLuminance, backgroundLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function readCssVariable(block: string, name: string) {
+  const match = block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"));
+  assert.ok(match, `Variável CSS --${name} ausente no tema Dourado`);
+  return match[1];
+}
+
 describe("catálogo de temas", () => {
   it("contém os cinco temas com os níveis aprovados", () => {
     assert.deepEqual(THEME_CATALOG, [
@@ -75,6 +105,65 @@ describe("getNewlyUnlockedThemes", () => {
   it("não retorna temas quando o nível não aumenta", () => {
     assert.deepEqual(getNewlyUnlockedThemes(5, 5, []), []);
     assert.deepEqual(getNewlyUnlockedThemes(8, 7, []), []);
+  });
+});
+
+describe("contraste do tema Dourado", () => {
+  it("atinge 5:1 para textos e 4,5:1 para o texto do botão", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const start = css.indexOf('[data-theme="gold"]');
+    const end = css.indexOf("@theme inline", start);
+    assert.ok(start >= 0 && end > start);
+    const block = css.slice(start, end);
+
+    assert.match(block, /\.theme-gold/);
+    const background = readCssVariable(block, "background");
+    const card = readCssVariable(block, "bgcard");
+    const subbackground = readCssVariable(block, "subbackground");
+    const text = readCssVariable(block, "text");
+    const subText = readCssVariable(block, "subText");
+    const primary = readCssVariable(block, "primary");
+    const secondary = readCssVariable(block, "secondary");
+    const button = readCssVariable(block, "button");
+
+    for (const foreground of [text, subText, primary, secondary]) {
+      for (const surface of [background, card, subbackground]) {
+        assert.ok(
+          contrastRatio(foreground, surface) >= 5,
+          `${foreground} sobre ${surface} precisa de pelo menos 5:1`,
+        );
+      }
+    }
+
+    assert.ok(
+      contrastRatio("#ffffff", button) >= 4.5,
+      `O texto branco sobre ${button} precisa de pelo menos 4,5:1`,
+    );
+  });
+
+  it("restringe o fundo escuro dos botões ao tema Dourado", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const start = css.indexOf('[data-theme="gold"]');
+    const end = css.indexOf("@theme inline", start);
+    assert.ok(start >= 0 && end > start);
+    const block = css.slice(start, end);
+
+    assert.match(block, /\[data-theme="gold"\] \.text-white/);
+    assert.match(block, /\.theme-gold \.text-white/);
+    assert.match(block, /background-color:\s*var\(--button\)/);
+    assert.match(block, /background-image:\s*none/);
+
+    const overrides = [...css.matchAll(/background-color:\s*var\(--button\)/g)];
+    assert.equal(overrides.length, 2);
+    for (const override of overrides) {
+      assert.ok(override.index! > start && override.index! < end);
+    }
   });
 });
 
