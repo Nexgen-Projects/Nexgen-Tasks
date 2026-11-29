@@ -1,7 +1,9 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 import webpush from "web-push";
+import { syncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
+import { runStreakProtection } from "@/lib/streak-utils";
 
 export const runtime = "nodejs";
 
@@ -312,82 +314,92 @@ async function handleInactivityAlerts(now: Date) {
 }
 
 async function handleStreakProtection(now: Date) {
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  yesterday.setHours(0, 0, 0, 0);
-
-  const users = await prisma.usuario.findMany({
-    where: {
-      OR: [{ streakCount: { gt: 0 } }, { streakShields: { gt: 0 } }],
-    },
-    select: {
-      id_usuario: true,
-      streakCount: true,
-      streakShields: true,
-      streakFrozenUntil: true,
-    },
-  });
-
-  let protectedDays = 0;
-  let resetStreaks = 0;
-
-  for (const user of users) {
-    const existingRecord = await prisma.streakHistory.findUnique({
-      where: {
-        userId_activityDate: {
-          userId: user.id_usuario,
-          activityDate: yesterday,
-        },
-      },
-      select: { id: true },
-    });
-
-    if (existingRecord) {
-      continue;
-    }
-
-    if (user.streakFrozenUntil && user.streakFrozenUntil >= yesterday) {
-      await prisma.streakHistory.create({
-        data: {
-          userId: user.id_usuario,
-          activityDate: yesterday,
-          xpEarned: 0,
-          protected: true,
-        },
-      });
-      protectedDays += 1;
-      continue;
-    }
-
-    if (user.streakShields > 0) {
-      await prisma.$transaction([
-        prisma.usuario.update({
-          where: { id_usuario: user.id_usuario },
-          data: { streakShields: { decrement: 1 } },
+  return runStreakProtection(
+    {
+      findCandidateUsers: () =>
+        prisma.usuario.findMany({
+          where: {
+            OR: [{ streakCount: { gt: 0 } }, { streakShields: { gt: 0 } }],
+          },
+          select: {
+            id_usuario: true,
+            streakCount: true,
+            longestStreak: true,
+            streakShields: true,
+            streakFrozenUntil: true,
+          },
         }),
-        prisma.streakHistory.create({
+      hasHistoryForDate: async (userId, date) => {
+        const existingRecord = await prisma.streakHistory.findUnique({
+          where: {
+            userId_activityDate: {
+              userId,
+              activityDate: date,
+            },
+          },
+          select: { id: true },
+        });
+        return Boolean(existingRecord);
+      },
+      createProtectedHistoryFreeze: async (userId, date) => {
+        await prisma.streakHistory.create({
           data: {
-            userId: user.id_usuario,
-            activityDate: yesterday,
+            userId,
+            activityDate: date,
             xpEarned: 0,
             protected: true,
           },
-        }),
-      ]);
-      protectedDays += 1;
-      continue;
-    }
-
-    if (user.streakCount > 0) {
-      await prisma.usuario.update({
-        where: { id_usuario: user.id_usuario },
-        data: { streakCount: 0 },
-      });
-      resetStreaks += 1;
-    }
-  }
-
-  return { protectedDays, resetStreaks };
+        });
+      },
+      consumeShieldAndCreateProtectedHistory: async (userId, date) => {
+        await prisma.$transaction([
+          prisma.usuario.update({
+            where: { id_usuario: userId },
+            data: { streakShields: { decrement: 1 } },
+          }),
+          prisma.streakHistory.create({
+            data: {
+              userId,
+              activityDate: date,
+              xpEarned: 0,
+              protected: true,
+            },
+          }),
+        ]);
+      },
+      getSortedHistoryDateKeys: async (userId) => {
+        const historyRows = await prisma.streakHistory.findMany({
+          where: { userId },
+          select: { activityDate: true },
+          orderBy: { activityDate: "asc" },
+        });
+        return historyRows.map((r) =>
+          r.activityDate.toISOString().slice(0, 10),
+        );
+      },
+      updateLongestStreak: async (userId, longestStreak) => {
+        await prisma.usuario.update({
+          where: { id_usuario: userId },
+          data: { longestStreak },
+        });
+      },
+      resetStreakCount: async (userId) => {
+        await prisma.usuario.update({
+          where: { id_usuario: userId },
+          data: { streakCount: 0 },
+        });
+      },
+      syncAchievementsForUser: async (userId) => {
+        await syncAchievements(userId).catch((err) => {
+          console.error(
+            `[cron] Falha ao sincronizar conquistas para userId=${userId}:`,
+            err,
+          );
+        });
+      },
+    },
+    now,
+  );
 }
 
 async function runNotificationCron(req: Request) {

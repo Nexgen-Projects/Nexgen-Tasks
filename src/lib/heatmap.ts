@@ -1,3 +1,5 @@
+import { computeLongestStreak } from "./streak-utils.ts";
+
 /**
  * Pure heatmap utilities — no React, no DOM, no DB dependencies.
  *
@@ -311,25 +313,9 @@ export function formatDayLabel(
 /**
  * Computes the longest run of consecutive days within a sorted list of unique
  * `YYYY-MM-DD` date strings.
+ *
+ * Delegates to `computeLongestStreak` from streak-utils (single source of truth).
  */
 export function computeBestStreakInDates(sortedDates: string[]): number {
-  if (sortedDates.length === 0) return 0;
-
-  let best = 1;
-  let current = 1;
-
-  for (let i = 1; i < sortedDates.length; i++) {
-    const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
-    const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
-    const diffDays = Math.round((currMs - prevMs) / MS_PER_DAY);
-
-    if (diffDays === 1) {
-      current += 1;
-      if (current > best) best = current;
-    } else if (diffDays > 1) {
-      current = 1;
-    }
-  }
-
-  return best;
+  return computeLongestStreak(sortedDates);
 }
