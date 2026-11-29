@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Zap } from "lucide-react";
 import AiRecommendationModal from "@/components/AiRecommendationModal";
 import { useAiQuota } from "@/hooks/useAiQuota";
 
@@ -21,13 +21,20 @@ export default function AiRecommendationCard({
   const { quota, reload } = useAiQuota(enabled);
   const [open, setOpen] = useState(false);
 
-  const quotaLabel = quota.isAdminMode
-    ? "Admin: Liberado ⚡"
-    : quota.canUseAi
-      ? quota.purchasedAiQueries > 0
-        ? `${quota.purchasedAiQueries} extra${quota.purchasedAiQueries > 1 ? "s" : ""}`
-        : "1 grátis hoje"
-      : "Limite diário";
+  const quotaContent = quota.isAdminMode ? (
+    <span className="inline-flex items-center gap-1">
+      Admin: Liberado
+      <Zap className="h-3.5 w-3.5" aria-hidden />
+    </span>
+  ) : quota.canUseAi ? (
+    quota.purchasedAiQueries > 0 ? (
+      `${quota.purchasedAiQueries} extra${quota.purchasedAiQueries > 1 ? "s" : ""}`
+    ) : (
+      "1 grátis hoje"
+    )
+  ) : (
+    "Limite diário"
+  );
 
   return (
     <>
@@ -50,7 +57,7 @@ export default function AiRecommendationCard({
           </span>
         </span>
         <span className="hidden rounded-full bg-[var(--subbackground)] px-4 py-2 text-xs font-bold text-[var(--text)] transition group-hover:bg-[var(--primary)] group-hover:text-white sm:inline-flex">
-          {quotaLabel}
+          {quotaContent}
         </span>
       </button>
 

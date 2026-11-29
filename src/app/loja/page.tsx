@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
   User,
+  X,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import { useRouter } from "next/navigation";
@@ -323,9 +324,10 @@ export default function LojaPage() {
               <button
                 type="button"
                 onClick={() => setPreviewTheme(null)}
+                aria-label="Fechar preview do tema"
                 className="rounded-full p-2 text-(--subText) transition hover:bg-(--subbackground) hover:text-(--text)"
               >
-                ✕
+                <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
             <div className="mt-5 grid gap-4 lg:grid-cols-[220px_1fr]">

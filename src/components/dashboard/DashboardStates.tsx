@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertCircle, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, ClipboardList, Plus, RefreshCw } from "lucide-react";
 
 function Block({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-[24px] bg-[var(--subbackground)]/70 ${className}`} />;
@@ -51,9 +51,10 @@ export function DashboardError({ message, onRetry }: { message: string; onRetry:
 export function DashboardEmpty() {
   return (
     <div className="flex flex-col items-center rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] px-6 py-14 text-center shadow-sm">
-      <div className="mb-4 text-6xl" aria-hidden>
-        📝
-      </div>
+      <ClipboardList
+        className="mb-4 h-16 w-16 text-[var(--primary)]"
+        aria-hidden
+      />
       <h2 className="mb-2 text-2xl font-bold gradient-text">Bora organizar sua vida!</h2>
       <p className="max-w-md text-[var(--subText)]">
         Seu painel ganha vida conforme você cria e conclui tarefas. Comece pela primeira
