@@ -39,7 +39,10 @@ import InputSearch from "@/components/InputSearch";
 import Sidebar from "@/components/Sidebar";
 import TaskCalendar from "@/components/TaskCalendar";
 import MobileHeader from "@/components/MobileHeader";
-import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import {
+  notifyUnlockedAchievements,
+  notifyUnlockedThemes,
+} from "@/lib/achievement-celebration";
 
 type FilterType = "priority" | "date" | "title" | null;
 type SortDir = "asc" | "desc";
@@ -208,6 +211,7 @@ function TasksPageContent() {
       fetchTodos();
       toast.success("Tarefa criada!");
       notifyUnlockedAchievements(data.unlockedAchievements);
+      notifyUnlockedThemes(data.newlyUnlockedThemes);
     } else {
       toast.error("Erro ao criar tarefa");
     }
@@ -252,6 +256,7 @@ function TasksPageContent() {
       }
 
       notifyUnlockedAchievements(data.unlockedAchievements);
+      notifyUnlockedThemes(data.newlyUnlockedThemes);
     }
 
     setAllTodos((prev) =>
@@ -270,6 +275,7 @@ function TasksPageContent() {
     if (res.ok) {
       const data = await res.json().catch(() => null);
       notifyUnlockedAchievements(data?.unlockedAchievements);
+      notifyUnlockedThemes(data?.newlyUnlockedThemes);
     }
   }
 
@@ -284,6 +290,7 @@ function TasksPageContent() {
     if (res.ok) {
       const payload = await res.json().catch(() => null);
       notifyUnlockedAchievements(payload?.unlockedAchievements);
+      notifyUnlockedThemes(payload?.newlyUnlockedThemes);
     }
   }
 

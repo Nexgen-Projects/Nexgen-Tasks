@@ -436,6 +436,7 @@ describe("regras de negócio — tarefas, semanais, multiplicador e level-up", (
       totalXpSpent: 0,
       peakOverdueTasks: 0,
       achievementsXpEnabled: true,
+      unlockedThemes: [],
       completedTasksTotal: 0,
       urgentCompletedCount: 0,
       completedTasksWithDate: [],

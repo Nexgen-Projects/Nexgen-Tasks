@@ -1,5 +1,7 @@
 import type { UnlockedAchievement } from "./achievements-catalog";
+import type { AchievementSyncResult } from "./achievements-engine";
 import type { GamificationStats } from "./gamification";
+import type { ThemeCatalogEntry } from "./themes";
 
 export type TodoUpdateInput = {
   id: number;
@@ -23,6 +25,7 @@ export type TaskCompletionRewardOutcome = {
   stats: GamificationStats;
   xpEarned: number;
   coinsEarned: number;
+  newlyUnlockedThemes: ThemeCatalogEntry[];
 };
 
 export type TaskCompletionTxAdapter = {
@@ -56,7 +59,7 @@ export type TaskCompletionTxAdapter = {
     weeklyTaskId: string,
     dateKey: string,
   ) => Promise<number>;
-  syncAchievements: (userId: number) => Promise<UnlockedAchievement[]>;
+  syncAchievements: (userId: number) => Promise<AchievementSyncResult>;
   getFreshStats: (userId: number) => Promise<GamificationStats | null>;
 };
 
@@ -75,6 +78,7 @@ export type ExecuteTodoUpdateResult =
       coinsEarned: number;
       gamification: GamificationStats | null;
       unlockedAchievements: UnlockedAchievement[];
+      newlyUnlockedThemes: ThemeCatalogEntry[];
     };
 
 /**
@@ -122,6 +126,7 @@ export async function executeTodoUpdateWithStore(
     let xpEarned = 0;
     let coinsEarned = 0;
     let gamification: GamificationStats | null = null;
+    const newlyUnlockedThemes: ThemeCatalogEntry[] = [];
 
     if (rewardGranted) {
       await tx.incrementTotalTasksCompleted(userId);
@@ -131,6 +136,7 @@ export async function executeTodoUpdateWithStore(
         xpEarned = taskReward.xpEarned;
         coinsEarned = taskReward.coinsEarned;
         gamification = taskReward.stats;
+        newlyUnlockedThemes.push(...taskReward.newlyUnlockedThemes);
       }
 
       const weeklySync = await tx.getWeeklySync(input.id);
@@ -150,9 +156,11 @@ export async function executeTodoUpdateWithStore(
       input.dueDate !== undefined ||
       input.completed !== undefined;
 
-    const unlockedAchievements = shouldSyncAchievements
+    const achievementResult: AchievementSyncResult = shouldSyncAchievements
       ? await tx.syncAchievements(userId)
-      : [];
+      : { unlockedAchievements: [], newlyUnlockedThemes: [] };
+    const unlockedAchievements = achievementResult.unlockedAchievements;
+    newlyUnlockedThemes.push(...achievementResult.newlyUnlockedThemes);
 
     if (
       gamification &&
@@ -167,6 +175,10 @@ export async function executeTodoUpdateWithStore(
       }
     }
 
+    const uniqueNewlyUnlockedThemes = Array.from(
+      new Map(newlyUnlockedThemes.map((theme) => [theme.id, theme])).values(),
+    );
+
     return {
       found: true,
       rewardGranted,
@@ -174,6 +186,7 @@ export async function executeTodoUpdateWithStore(
       coinsEarned,
       gamification,
       unlockedAchievements,
+      newlyUnlockedThemes: uniqueNewlyUnlockedThemes,
     };
   });
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { Coins, Star, Trophy } from "lucide-react";
+import { Coins, Palette, Star, Trophy } from "lucide-react";
 import { toast } from "react-toastify";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import type { ThemeCatalogEntry } from "@/lib/themes";
 
 function RewardSummary({
   xpReward,
@@ -78,5 +79,16 @@ export function notifyUnlockedAchievements(
       </div>,
       { icon },
     );
+  }
+}
+
+export function notifyUnlockedThemes(
+  themes: ThemeCatalogEntry[] | undefined | null,
+) {
+  if (!Array.isArray(themes) || themes.length === 0) return;
+
+  const icon = <Palette className="h-5 w-5 text-amber-500" aria-hidden />;
+  for (const theme of themes) {
+    toast.success(`Novo tema desbloqueado: ${theme.name}`, { icon });
   }
 }

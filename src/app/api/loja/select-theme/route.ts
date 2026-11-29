@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isThemeUnlocked, THEME_CATALOG } from "@/lib/themes";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 
@@ -9,13 +10,16 @@ export async function POST(req: Request) {
   }
 
   const { theme } = await req.json();
-  if (theme !== "emerald") {
+  if (
+    typeof theme !== "string" ||
+    !THEME_CATALOG.some((entry) => entry.id === theme)
+  ) {
     return NextResponse.json({ error: "Tema inválido" }, { status: 400 });
   }
 
   const usuario = await prisma.usuario.findUnique({
     where: { id_usuario },
-    select: { unlockedThemes: true },
+    select: { unlockedThemes: true, level: true },
   });
 
   if (!usuario) {
@@ -25,7 +29,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!usuario.unlockedThemes?.includes(theme)) {
+  if (!isThemeUnlocked(theme, usuario)) {
     return NextResponse.json(
       { error: "Tema não desbloqueado" },
       { status: 400 },

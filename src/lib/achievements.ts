@@ -18,6 +18,7 @@ import {
   runAchievementSync,
   type AchievementInsertInput,
   type AchievementSyncStore,
+  type AchievementSyncResult,
   type UserAchievementMetrics,
 } from "@/lib/achievements-engine";
 
@@ -74,6 +75,7 @@ export async function loadUserAchievementMetrics(
       totalXpSpent: true,
       peakOverdueTasks: true,
       achievementsXpEnabled: true,
+      unlockedThemes: true,
     },
   });
 
@@ -154,6 +156,7 @@ export async function loadUserAchievementMetrics(
     totalXpSpent: usuario.totalXpSpent,
     peakOverdueTasks: usuario.peakOverdueTasks,
     achievementsXpEnabled: usuario.achievementsXpEnabled,
+    unlockedThemes: usuario.unlockedThemes,
     completedTasksTotal,
     urgentCompletedCount,
     completedTasksWithDate,
@@ -291,7 +294,7 @@ export function createPrismaAchievementSyncStore(
 export async function syncAchievementsInTx(
   tx: PrismaTxClient,
   userId: number,
-): Promise<UnlockedAchievement[]> {
+): Promise<AchievementSyncResult> {
   return runAchievementSync(createPrismaTxAchievementSyncStore(tx), userId, {
     grantXp: true,
   });
@@ -304,7 +307,7 @@ export async function syncAchievementsInTx(
  */
 export async function syncAchievements(
   userId: number,
-): Promise<UnlockedAchievement[]> {
+): Promise<AchievementSyncResult> {
   return runAchievementSync(createPrismaAchievementSyncStore(prisma), userId, {
     grantXp: true,
   });

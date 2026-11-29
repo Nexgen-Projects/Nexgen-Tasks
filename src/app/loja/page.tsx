@@ -24,8 +24,12 @@ import {
 } from "./actions";
 import NexgenLogo from "@/components/NexgenLogo";
 import Sidebar from "@/components/Sidebar";
-import { notifyUnlockedAchievements } from "@/lib/achievement-celebration";
+import {
+  notifyUnlockedAchievements,
+  notifyUnlockedThemes,
+} from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import type { ThemeCatalogEntry } from "@/lib/themes";
 import { useSession } from "next-auth/react";
 
 const SHOP_ITEM_COST = 500;
@@ -97,6 +101,7 @@ async function buyShieldAction(purchaseUuid: string) {
     coins: number;
     streakShields: number;
     unlockedAchievements?: UnlockedAchievement[];
+    newlyUnlockedThemes?: ThemeCatalogEntry[];
   };
 }
 
@@ -118,6 +123,7 @@ async function buyXpMultiplierAction(purchaseUuid: string) {
     level: number;
     xpMultiplierExpiresAt: string | null;
     unlockedAchievements?: UnlockedAchievement[];
+    newlyUnlockedThemes?: ThemeCatalogEntry[];
   };
 }
 
@@ -190,6 +196,7 @@ export default function LojaPage() {
       }));
       toast.success("Escudo de Streak comprado com sucesso!");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      notifyUnlockedThemes(result.newlyUnlockedThemes);
       void syncSidebarStats();
       router.refresh();
     } catch (error) {
@@ -220,6 +227,7 @@ export default function LojaPage() {
       }));
       toast.success("Multiplicador de recompensas ativado por 24 horas");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      notifyUnlockedThemes(result.newlyUnlockedThemes);
       void syncSidebarStats();
     } catch (error) {
       toast.error(
@@ -254,17 +262,6 @@ export default function LojaPage() {
       if (!result.success) {
         throw new Error(result.error);
       }
-
-      setState((prev) => ({
-        ...prev,
-        coins: result.coins ?? prev.coins,
-        unlockedThemes: result.unlockedThemes ?? prev.unlockedThemes,
-        currentTheme: result.currentTheme ?? prev.currentTheme,
-      }));
-      setTheme(theme === "default" ? "light" : theme);
-      toast.success(`Tema ${themeLabel(theme)} comprado e equipado`);
-      notifyUnlockedAchievements(result.unlockedAchievements);
-      void syncSidebarStats();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Erro ao comprar tema",
@@ -291,6 +288,7 @@ export default function LojaPage() {
       }));
       toast.success("Congelador de Streak ativado por 7 dias");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      notifyUnlockedThemes(result.newlyUnlockedThemes);
       void syncSidebarStats();
     } catch (error) {
       toast.error(
@@ -317,6 +315,7 @@ export default function LojaPage() {
       }));
       toast.success("Análise Avançada da IA liberada");
       notifyUnlockedAchievements(result.unlockedAchievements);
+      notifyUnlockedThemes(result.newlyUnlockedThemes);
       void syncSidebarStats();
     } catch (error) {
       toast.error(
