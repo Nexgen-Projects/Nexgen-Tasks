@@ -1,5 +1,107 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+
 <!-- END:nextjs-agent-rules -->
+
+# Contexto do projeto Nexgen Tasks (leia tudo antes de qualquer ação)
+
+Você está assumindo o desenvolvimento de um projeto em andamento. Siga os padrões abaixo, que foram estabelecidos ao longo de várias entregas. Responda sempre em português do Brasil.
+
+## 1. O projeto
+
+App de organização de tarefas com agenda, backlog, gamificação (XP, nível, streak, conquistas, loja de moedas) e um recurso de IA ("O que fazer agora?"). Pretende virar SaaS no futuro.
+
+- Repositório: github.com/Nexgen-Projects/Nexgen-Tasks (o repo foi movido de enzovalencuela para a organização; a Vercel já foi reconectada).
+- Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, NextAuth 4 (Google + Credentials), Prisma 7 com @prisma/adapter-pg, PostgreSQL, lucide-react, framer-motion, react-toastify, next-themes.
+- Deploy: Vercel, automático a partir da `main`.
+- Banco: PostgreSQL na VPS, banco `tasks`. **O `.env` local aponta para o banco de PRODUÇÃO.** Nunca rode nada contra ele sem autorização explícita.
+- Rotas principais: /dashboard (visão geral), /tasks (lista de tarefas), /agenda, /backlog, /conquistas (abas Conquistas e Atividade; /achievements redireciona para ela), /loja, /profile, /settings, /help.
+- Nomes das tabelas e colunas em parte em português (usuario, tarefa, id_usuario, estado_tarefa, data_prazo, data_conclusao), em parte em inglês (achievement, coin_transaction, streak_history). Siga o que já existe.
+
+## 2. Regras permanentes (obrigatórias)
+
+### Ícones
+
+- Todos os ícones de interface vêm exclusivamente da `lucide-react`. Não adicionar outra biblioteca.
+- **Proibido usar emojis** como ícone ou elemento visual (botões, abas, títulos, toasts, empty states, badges, cards). Só em conteúdo digitado pelo usuário.
+- Ícones guardados como dado (ex.: campo `icon` do catálogo de conquistas) são nomes de ícone mapeados para componentes, nunca emojis.
+- Named imports individuais; mesmo tamanho, cor e alinhamento dos ícones vizinhos; `aria-hidden` em decorativos e `aria-label` quando o ícone for o único conteúdo do controle.
+- Existe um teste automatizado (`tests/no-ui-emojis.test.ts`) que falha se aparecer emoji em `src/`.
+
+### Branches e commits
+
+- Uma branch por assunto, nomeada `feat/`, `fix/`, `refactor/`, `chore/` ou `docs/` + assunto.
+- Antes de qualquer tarefa nova: `git fetch origin`, `git checkout main`, `git pull origin main`, `git checkout -b <tipo>/<assunto>`. Nunca criar a partir de outra branch de feature.
+- Nunca reutilizar branch de tarefa anterior, mesmo depois do merge.
+- Nunca commitar na `main`, nunca usar push forçado, nunca `git branch -D` nem `git reset --hard` em branch compartilhada, nunca apagar branch sem autorização.
+- Commits em Conventional Commits, em português, objetivos. Commits separados e descritivos dentro da mesma branch.
+- Antes de commitar: `git branch --show-current` e `git status` / `git diff --stat` para conferir que só entram os arquivos do assunto.
+- Ao concluir: informar o nome da branch e sugerir título e descrição do PR. O usuário abre e mergeia o PR.
+
+### Segurança com o banco
+
+- Nunca rodar migration, seed ou script contra produção. Entregue o SQL e os comandos para o usuário rodar.
+- Migrations só estruturais e idempotentes (`IF NOT EXISTS`), em `prisma/migrations/<data>_<nome>.sql` (aplicadas manualmente no DBeaver, em `public@tasks`; não usar `prisma db push` nem `migrate dev`, que falham com dados existentes). Dados e catálogos entram por seed ou script, nunca pela migration (exceção documentada: backfills idempotentes pequenos).
+- Todo script que altera dados: `--dry-run` por padrão, `--apply` explícito, idempotente, mostrando antes e depois. Execução com `npx tsx --env-file=.env scripts/<nome>.ts` (ts-node não funciona neste ambiente).
+- **Proibido ajustar saldo ou dados por SQL solto.** Um ajuste manual de moedas já causou divergência entre `usuario.coins` e `coin_transaction`. Use os scripts/serviços.
+- Antes de qualquer migration em produção: `pg_dump` e conferir que o arquivo não tem 0 KB.
+
+## 3. Processo de trabalho (sempre nesta ordem)
+
+1. **Reconhecimento somente leitura:** leia o código relevante, descreva como funciona hoje e o que está protegido ou não.
+2. **Plano curto** (arquivos, schema, decisões, riscos) e **aguarde aprovação** antes de alterar código.
+3. **Implementação** em commits separados.
+4. **Testes:** rodar `npm test`, `tsc --noEmit`, lint e build. Se algum travar no seu ambiente, avise (o ESLint já travou antes) e peça que o usuário rode localmente.
+5. **Entrega:** arquivos alterados, SQL de migration, ordem de deploy, como testar manualmente, título e descrição do PR.
+
+- Quando houver decisão de produto em aberto, pergunte em vez de decidir sozinho.
+- Mudanças só de interface/leitura não precisam de migration. Se achar que precisa, avise antes.
+
+## 4. Como o usuário trabalha
+
+- Cola respostas e prints para revisão e aprova planos antes da implementação.
+- Testa em produção com uma conta **não-admin** (`usuarioteste@teste.com`, id 7). A conta admin (Enzo, id 1, Nv. 5) tem bypass nas compras da Loja, então não serve para testar compras.
+- Ordem de deploy típica quando há banco: backup, migration, seed, verificação por SQL, script em dry-run, apply, merge e deploy em sequência, depois verificar na Vercel que o deploy disparou.
+
+## 5. Arquitetura que já existe (reutilize, não duplique)
+
+### Conquistas
+
+- Catálogo versionado em `src/lib/achievements-catalog.ts` (fonte única, 35 conquistas; as 11 originais mantêm nomes/ícones/`xpReward = 0`). Seed por `prisma/seed-achievements.ts` (upsert por `code`). Tabelas `achievement` e `user_achievement` (relação por `achievement_id`; a coluna `code` é DEPRECATED e nunca deve ser escrita).
+- Motor: `src/lib/achievements-engine.ts` e `src/lib/achievements.ts` (`syncAchievements`, `syncAchievementsInTx`). Desbloqueio idempotente com `INSERT ... ON CONFLICT ("id_usuario","achievement_id") DO NOTHING` e lock por usuário. Respeita fuso (`usuario.timezone`). Conquistas secretas são mascaradas no servidor. Rotas: `GET /api/achievements`, `POST /api/achievements/seen`.
+- Raridades e recompensas: comum XP 10 / moedas 10; rara 25 / 25; épica 50 / 60; lendária 100 / 150. As 11 originais têm XP 0, mas recebem moedas por raridade.
+- `usuario.achievementsXpEnabled` evita conceder XP antes do backfill; já está true para todos.
+- Pendente: `backlog_promote_10` (falta o fluxo de promover item do backlog para tarefa).
+
+### XP, nível e streak
+
+- XP **só sobe** e nunca é gasto. Nível = `floor(xpPoints / 100) + 1`. Tarefa concluída = 10 XP (20 com multiplicador).
+- `src/lib/gamification.ts`: `applyTaskCompletionReward` e `applyTaskCompletionRewardInTx`. `src/lib/streak-utils.ts` é a fonte única do cálculo de sequência (`computeLongestStreak` etc.). Dias protegidos (escudo/congelamento) contam para o recorde `longestStreak`; o `streakCount` não é somado pelo escudo.
+- Cron de proteção: `src/app/api/cron/notifications/route.ts` (`handleStreakProtection`) atualiza `longestStreak` e chama `syncAchievements`.
+- Brecha conhecida e pendente: como dias protegidos contam, escudos podem desbloquear `streak_7`+ sem tarefas reais. Correção planejada: o cron só proteger quem tem `streakCount > 0` (`fix/streak-shield-abuse`).
+
+### Recompensa única por tarefa
+
+- `tarefa.rewarded_at` (TIMESTAMP(3) NULL). Em `PUT /api/todos`, a primeira conclusão faz `UPDATE ... SET rewarded_at = NOW() WHERE rewarded_at IS NULL` dentro da **mesma transação** das recompensas (XP, moedas, `totalTasksCompleted`, streak, conquistas); reconcluir não paga nada, reabrir não limpa a marca. Motor em `src/lib/task-reward-engine.ts`. A resposta traz `rewardGranted`, `xpEarned`, `coinsEarned`.
+- Limitação aceita: excluir e recriar a tarefa gera nova recompensa.
+
+### Economia de moedas
+
+- `usuario.coins` (saldo em cache, CHECK >= 0) e `coin_transaction` (livro-razão imutável: `amount` com sinal, `balance_after`, `type`, `idempotency_key` UNIQUE). Nunca editar nem apagar lançamentos. O saldo deve sempre igualar a soma dos lançamentos; verificação:
+  `SELECT u.id_usuario, u.coins, COALESCE(SUM(t.amount),0) FROM usuario u LEFT JOIN coin_transaction t ON t.id_usuario=u.id_usuario GROUP BY u.id_usuario, u.coins HAVING u.coins <> COALESCE(SUM(t.amount),0);` (deve voltar vazia).
+- Serviço: `src/lib/coins-engine.ts` (puro) e `src/lib/coins.ts` (Prisma): `creditCoins`, `debitCoins`, `grantLevelUpCoins` e variantes `InTx`. Tudo em transação, idempotência por chave, débito com `SELECT ... FOR UPDATE` e `InsufficientCoinsError`.
+- Ganhos: tarefa (1ª conclusão) 10 (x2 com multiplicador, só para tarefa), meta de backlog 50, tarefa semanal 10 por ocorrência, level-up 25 por nível (um lançamento por nível), conquistas por raridade.
+- Chaves: `task:{id}:first-complete`, `backlog:{goalId}:done`, `weekly:{weeklyTaskId}:{data}:coins`, `level:{userId}:{N}`, `achievement:{userId}:{achievementId}`, `purchase:{userId}:{item}:{uuid}` (o cliente gera o UUID por tentativa; o servidor valida).
+- Compras da Loja debitam moedas (escudo 500, multiplicador de recompensas 300 por 24h, congelador 800, IA extra 150). `usuario.total_xp_spent` é DEPRECATED (não escrever); usa-se `total_coins_spent`. `pack_purchase` está reservado para venda futura de pacotes (pagamento real não implementado).
+- Scripts: `scripts/grant-initial-coins.ts` (retroativo, já aplicado) e `scripts/recalc-longest-streak.ts` (já aplicado).
+
+### Atividade (/conquistas, aba Atividade)
+
+- Mapa estilo GitHub em `src/lib/heatmap.ts` e `src/app/conquistas/_components/AtividadeTab.tsx`; endpoint `GET /api/conquistas/atividade?year=AAAA` com `availableYears`; seletor de ano, prefetch e cache por ano. Semana começa na segunda.
+
+### Temas
+
+- Hoje: `usuario.unlockedThemes` (String[]) e `currentTheme`; CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>` (emerald, cyberpunk, dracula); `Providers.tsx` com `ThemeProvider` e `ThemeSync`.
