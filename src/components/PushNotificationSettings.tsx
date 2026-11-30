@@ -21,6 +21,7 @@ import type { NotificationSettingsState } from "@/lib/notification-settings";
 
 interface PushNotificationSettingsProps {
   initialSettings: NotificationSettingsState;
+  isAdminMode: boolean;
 }
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -122,6 +123,7 @@ function NotificationToggle({
 
 export default function PushNotificationSettings({
   initialSettings,
+  isAdminMode,
 }: PushNotificationSettingsProps) {
   const supported = useSyncExternalStore(
     subscribeToBrowserState,
@@ -141,9 +143,6 @@ export default function PushNotificationSettings({
   const [settings, setSettings] = useState(initialSettings);
   const [sendingTest, setSendingTest] = useState(false);
   const [isSavingSettings, startSavingSettings] = useTransition();
-  const isAdminMode =
-    typeof window !== "undefined" &&
-    document.cookie.includes("admin_mode_enabled=true");
 
   useEffect(() => {
     if (!supported) {
@@ -352,7 +351,7 @@ export default function PushNotificationSettings({
           ) : (
             <Send className="h-4 w-4" />
           )}
-          Testar como {isAdminMode ? "Admin" : "Usuário"}
+          Testar como Admin
         </button>
       )}
 

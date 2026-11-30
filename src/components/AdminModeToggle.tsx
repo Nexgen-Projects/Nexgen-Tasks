@@ -1,9 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isAdminModeCookieEnabled } from "@/lib/admin-mode";
-
-const ADMIN_MODE_CHANGE_EVENT = "admin-mode-change";
+import { useRouter } from "next/navigation";
+import {
+  ADMIN_MODE_CHANGE_EVENT,
+  isAdminModeCookieEnabled,
+} from "@/lib/admin-mode";
 
 function subscribeToAdminMode(onChange: () => void) {
   window.addEventListener(ADMIN_MODE_CHANGE_EVENT, onChange);
@@ -19,6 +21,7 @@ function getAdminModeServerSnapshot() {
 }
 
 export default function AdminModeToggle() {
+  const router = useRouter();
   const enabled = useSyncExternalStore(
     subscribeToAdminMode,
     getAdminModeSnapshot,
@@ -31,6 +34,7 @@ export default function AdminModeToggle() {
     ).toUTCString();
     document.cookie = `admin_mode_enabled=${value}; Path=/; SameSite=Lax; Expires=${expires}`;
     window.dispatchEvent(new Event(ADMIN_MODE_CHANGE_EVENT));
+    router.refresh();
   }
 
   return (
