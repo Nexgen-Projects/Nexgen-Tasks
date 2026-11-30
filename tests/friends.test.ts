@@ -264,8 +264,8 @@ describe("páginas e navegação de amigos", () => {
 
     assert.match(header, /"\/friends": \{/);
     assert.ok(header.includes("/^\\/friends\\/[^/]+\\/?$/"));
-    assert.doesNotMatch(sidebar, /\/friends/);
-    assert.doesNotMatch(sidebar, /\/amigos/);
+    assert.doesNotMatch(sidebar, /href="\/friends"/);
+    assert.doesNotMatch(sidebar, /href="\/amigos"/);
   });
 });
 

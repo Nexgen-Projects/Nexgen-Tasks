@@ -20,7 +20,7 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ConfirmModal from "@/components/ConfirmModal";
 import ThemeIcon from "@/components/ThemeIcon";
-import { FRIENDS_SEARCH_MIN_LENGTH } from "@/lib/friends";
+import { FRIENDS_SEARCH_MIN_LENGTH, FRIENDS_UPDATED_EVENT } from "@/lib/friends";
 import { findTheme, THEME_CATALOG } from "@/lib/themes";
 import type {
   FriendRequestItem,
@@ -220,6 +220,7 @@ export default function FriendsClient({
 
     const data = (await res.json()) as FriendsOverview;
     setOverview(data);
+    window.dispatchEvent(new CustomEvent(FRIENDS_UPDATED_EVENT));
   }, []);
 
   useEffect(() => {

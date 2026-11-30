@@ -2,6 +2,9 @@ export const FRIENDS_SEARCH_MIN_LENGTH = 3;
 export const FRIENDS_SEARCH_MAX_LENGTH = 60;
 export const FRIENDS_SEARCH_LIMIT = 10;
 
+/** Evento disparado após qualquer mudança na rede de amigos. */
+export const FRIENDS_UPDATED_EVENT = "friends:updated";
+
 export type FriendshipStatus = "pending" | "accepted";
 
 export type FriendshipRelationship =
