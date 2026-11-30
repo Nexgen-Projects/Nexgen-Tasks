@@ -68,6 +68,29 @@
   --heatmap-protected: #38bdf8;
 }
 
+[data-theme="aurora"],
+.theme-aurora {
+  --primary: #67e8f9;
+  --secondary: #6ee7b7;
+  --background: #041420;
+  --background-2: #071d2b;
+  --subbackground: #0b2a3a;
+  --bgcard: #082433;
+  --text: #eafcff;
+  --subText: #a7d8e0;
+  --button: #0b4f5c;
+  --buttonRed: #fb7185;
+  --taskcompleted: #164e63;
+  --foreground: #eafcff;
+  --heatmap-0: #0b2a3a;
+  --heatmap-1: #155e75;
+  --heatmap-2: #0e7490;
+  --heatmap-3: #06b6d4;
+  --heatmap-4: #67e8f9;
+  --heatmap-border: rgba(234, 252, 255, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
 [data-theme="cyberpunk"],
 .theme-cyberpunk {
   --primary: #ff2ea8;
@@ -89,6 +112,40 @@
   --heatmap-4: #39d353;
   --heatmap-border: rgba(255, 244, 255, 0.08);
   --heatmap-protected: #38bdf8;
+}
+
+[data-theme="nebula"],
+.theme-nebula {
+  --primary: #a78bfa;
+  --secondary: #f0abfc;
+  --background: #0b0620;
+  --background-2: #120a2e;
+  --subbackground: #1d1240;
+  --bgcard: #160d31;
+  --text: #f5f0ff;
+  --subText: #c4b5fd;
+  --button: #4c1d95;
+  --buttonRed: #fb7185;
+  --taskcompleted: #3b0764;
+  --foreground: #f5f0ff;
+  --heatmap-0: #1d1240;
+  --heatmap-1: #3b0764;
+  --heatmap-2: #6d28d9;
+  --heatmap-3: #8b5cf6;
+  --heatmap-4: #c4b5fd;
+  --heatmap-border: rgba(245, 240, 255, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
+[data-theme="nebula"] body,
+.theme-nebula {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(196, 181, 253, 0.45) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 70% 65%, rgba(240, 171, 252, 0.35) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, 0.25) 0 1px, transparent 1.4px);
+  background-size: 180px 180px, 240px 240px, 320px 320px;
+  background-repeat: repeat;
 }
 
 [data-theme="dracula"],
@@ -137,6 +194,29 @@
   --heatmap-protected: #38bdf8;
 }
 
+[data-theme="eclipse"],
+.theme-eclipse {
+  --primary: #fb923c;
+  --secondary: #fbbf24;
+  --background: #160b07;
+  --background-2: #201007;
+  --subbackground: #2d170d;
+  --bgcard: #1d100a;
+  --text: #fff4e6;
+  --subText: #e6b98a;
+  --button: #7c2d12;
+  --buttonRed: #fb7185;
+  --taskcompleted: #431407;
+  --foreground: #fff4e6;
+  --heatmap-0: #2d170d;
+  --heatmap-1: #7c2d12;
+  --heatmap-2: #c2410c;
+  --heatmap-3: #f97316;
+  --heatmap-4: #fbbf24;
+  --heatmap-border: rgba(255, 244, 230, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
 [data-theme="gold"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
 [data-theme="gold"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
 [data-theme="gold"] .text-white[class*="bg-[var(--primary)]"],
@@ -153,6 +233,49 @@
 
 [data-theme="gold"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
 .theme-gold .group:hover [class*="group-hover:bg-[var(--primary)]"] {
+  background-color: var(--button);
+}
+
+[data-theme="aurora"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="aurora"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="aurora"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="aurora"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="aurora"] .text-white[class*="bg-(--primary)"],
+[data-theme="nebula"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="nebula"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="nebula"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="nebula"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="nebula"] .text-white[class*="bg-(--primary)"],
+[data-theme="eclipse"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="eclipse"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="eclipse"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="eclipse"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="eclipse"] .text-white[class*="bg-(--primary)"],
+.theme-aurora .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-aurora .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-aurora .text-white[class*="bg-[var(--primary)]"],
+.theme-aurora .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-aurora .text-white[class*="bg-(--primary)"],
+.theme-nebula .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-nebula .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-nebula .text-white[class*="bg-[var(--primary)]"],
+.theme-nebula .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-nebula .text-white[class*="bg-(--primary)"],
+.theme-eclipse .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-eclipse .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-eclipse .text-white[class*="bg-[var(--primary)]"],
+.theme-eclipse .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-eclipse .text-white[class*="bg-(--primary)"] {
+  background-color: var(--button);
+  background-image: none;
+}
+
+[data-theme="aurora"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+[data-theme="nebula"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+[data-theme="eclipse"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-aurora .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-nebula .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-eclipse .group:hover [class*="group-hover:bg-[var(--primary)]"] {
   background-color: var(--button);
 }
 

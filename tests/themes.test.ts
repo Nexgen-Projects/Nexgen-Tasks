@@ -35,8 +35,19 @@ function contrastRatio(foreground: string, background: string) {
 
 function readCssVariable(block: string, name: string) {
   const match = block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"));
-  assert.ok(match, `Variável CSS --${name} ausente no tema Dourado`);
+  assert.ok(match, `Variável CSS --${name} ausente no bloco do tema`);
   return match[1];
+}
+
+function readThemeBlock(css: string, themeId: string) {
+  const start = css.indexOf(`[data-theme="${themeId}"]`);
+  assert.ok(start >= 0, `Bloco CSS do tema ${themeId} ausente`);
+  const nextTheme = [...css.matchAll(/\[data-theme="([^"]+)"\],\r?\n\.theme-\1\s*\{/g)]
+    .find((match) => match.index! > start);
+  const end =
+    nextTheme?.index ?? css.indexOf("@theme inline", start);
+  assert.ok(end > start, `Fim do bloco CSS do tema ${themeId} não encontrado`);
+  return css.slice(start, end);
 }
 
 describe("catálogo de temas", () => {
@@ -172,6 +183,59 @@ describe("getNewlyUnlockedThemes", () => {
   });
 });
 
+describe("contraste dos novos temas", () => {
+  const expectedThemes = ["aurora", "nebula", "eclipse"] as const;
+
+  for (const themeId of expectedThemes) {
+    it(`atinge contraste AA para textos e AAA para o botão ${themeId}`, () => {
+      const css = fs.readFileSync(
+        path.resolve(process.cwd(), "src/app/globals.css"),
+        "utf8",
+      );
+      const block = readThemeBlock(css, themeId);
+      const background = readCssVariable(block, "background");
+      const card = readCssVariable(block, "bgcard");
+      const subbackground = readCssVariable(block, "subbackground");
+      const text = readCssVariable(block, "text");
+      const subText = readCssVariable(block, "subText");
+      const primary = readCssVariable(block, "primary");
+      const secondary = readCssVariable(block, "secondary");
+      const button = readCssVariable(block, "button");
+
+      for (const foreground of [text, subText, primary, secondary]) {
+        for (const surface of [background, card, subbackground]) {
+          assert.ok(
+            contrastRatio(foreground, surface) >= 4.5,
+            `${foreground} sobre ${surface} precisa de pelo menos 4,5:1`,
+          );
+        }
+      }
+
+      assert.ok(
+        contrastRatio("#ffffff", button) >= 7,
+        `O texto branco sobre ${button} precisa de pelo menos 7:1`,
+      );
+    });
+  }
+});
+
+describe("efeito visual da Nebulosa", () => {
+  it("aplica um céu estrelado discreto no tema e no preview", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const block = readThemeBlock(css, "nebula");
+
+    assert.match(block, /\[data-theme="nebula"\] body/);
+    assert.match(block, /\.theme-nebula/);
+    assert.match(block, /radial-gradient/);
+    assert.match(block, /background-size:\s*180px 180px, 240px 240px, 320px 320px/);
+    assert.match(block, /background-repeat:\s*repeat/);
+    assert.doesNotMatch(block, /animation:/);
+  });
+});
+
 describe("contraste do tema Dourado", () => {
   it("atinge 5:1 para textos e 4,5:1 para o texto do botão", () => {
     const css = fs.readFileSync(
@@ -208,7 +272,7 @@ describe("contraste do tema Dourado", () => {
     );
   });
 
-  it("restringe o fundo escuro dos botões ao tema Dourado", () => {
+  it("restringe o fundo escuro dos botões aos temas com primário claro", () => {
     const css = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/globals.css"),
       "utf8",
@@ -218,16 +282,54 @@ describe("contraste do tema Dourado", () => {
     assert.ok(start >= 0 && end > start);
     const block = css.slice(start, end);
 
-    assert.match(block, /\[data-theme="gold"\] \.text-white/);
-    assert.match(block, /\.theme-gold \.text-white/);
+    for (const themeId of ["gold", "aurora", "nebula", "eclipse"]) {
+      assert.match(block, new RegExp(`\\[data-theme="${themeId}"\\] \\.text-white`));
+      assert.match(block, new RegExp(`\\.theme-${themeId} \\.text-white`));
+    }
     assert.match(block, /background-color:\s*var\(--button\)/);
     assert.match(block, /background-image:\s*none/);
 
     const overrides = [...css.matchAll(/background-color:\s*var\(--button\)/g)];
-    assert.equal(overrides.length, 2);
+    assert.equal(overrides.length, 4);
     for (const override of overrides) {
       assert.ok(override.index! > start && override.index! < end);
     }
+  });
+});
+
+describe("interface da Loja", () => {
+  it("mascara o Eclipse e bloqueia o preview enquanto ele está secreto", () => {
+    const shop = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/page.tsx"),
+      "utf8",
+    );
+
+    assert.match(shop, /canPreviewTheme\(previewTheme, state\)/);
+    assert.match(shop, /secretLocked \? "\?\?\?" : theme\.name/);
+    assert.match(shop, /Tema secreto — desbloqueie para revelar\./);
+    assert.match(shop, /"SECRETO"/);
+    assert.match(shop, /disabled=\{!previewAvailable\}/);
+    assert.match(shop, /"Preview bloqueado"/);
+  });
+
+  it("padroniza o texto de compra da análise de IA", () => {
+    const shop = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/loja/page.tsx"),
+      "utf8",
+    );
+
+    assert.match(shop, /Comprar por 150 moedas/);
+    assert.doesNotMatch(shop, /Comprar \(150 moedas\)/);
+  });
+
+  it("mantém o toast padrão de tema desbloqueado com ícone Palette", () => {
+    const celebration = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/achievement-celebration.tsx"),
+      "utf8",
+    );
+
+    assert.match(celebration, /Novo tema desbloqueado:/);
+    assert.match(celebration, /<Palette /);
   });
 });
 
