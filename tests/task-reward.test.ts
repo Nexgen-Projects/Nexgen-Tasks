@@ -9,7 +9,10 @@ import {
   XP_PER_LEVEL_BASE,
   XP_PER_TASK_BASE,
 } from "../src/lib/coins-engine.ts";
-import { computeTaskCompletionStreakUpdate } from "../src/lib/streak-utils.ts";
+import {
+  computeTaskCompletionStreakUpdate,
+  isRealStreakDay,
+} from "../src/lib/streak-utils.ts";
 import {
   executeTodoUpdateWithStore,
   type TaskCompletionStore,
@@ -58,6 +61,12 @@ function createInMemoryTaskStore(opts: {
   users: MemUser[];
   tasks: MemTask[];
   weeklySyncs?: MemWeeklySync[];
+  streakHistory?: Array<{
+    userId: number;
+    date: string;
+    xp: number;
+    protected: boolean;
+  }>;
   now?: () => Date;
   failOnStep?: "applyReward" | "weeklyCoins" | "syncAchievements";
   achievementsOnSync?: (user: MemUser) => UnlockedAchievement[];
@@ -83,7 +92,12 @@ function createInMemoryTaskStore(opts: {
       ]),
     ),
     usedCoinKeys: new Set<string>(),
-    streakHistory: new Map<string, number>(),
+    streakHistory: new Map<string, { xp: number; protected: boolean }>(
+      (opts.streakHistory ?? []).map((row) => [
+        `${row.userId}:${row.date}`,
+        { xp: row.xp, protected: row.protected },
+      ]),
+    ),
     unlockedAchievementCodes: new Set<string>(),
   };
 
@@ -238,10 +252,11 @@ function createInMemoryTaskStore(opts: {
 
             if (isFirstTaskOfDay) {
               const histKey = `${userId}:${todayKey}`;
-              state.streakHistory.set(
-                histKey,
-                (state.streakHistory.get(histKey) ?? 0) + rewardXp,
-              );
+              const existing = state.streakHistory.get(histKey);
+              state.streakHistory.set(histKey, {
+                xp: (existing?.xp ?? 0) + rewardXp,
+                protected: existing?.protected ?? false,
+              });
             }
 
             return {
@@ -337,6 +352,8 @@ function createInMemoryTaskStore(opts: {
     getUser: (userId: number) => state.users.get(userId)!,
     getTask: (taskId: number) => state.tasks.get(taskId)!,
     getStreakHistoryCount: () => state.streakHistory.size,
+    getStreakHistory: (userId: number, date: string) =>
+      state.streakHistory.get(`${userId}:${date}`),
     setFailOnStep: (step: typeof failOnStep) => {
       failOnStep = step;
     },
@@ -387,6 +404,66 @@ describe("Recompensa única por tarefa (rewarded_at)", () => {
     assert.equal(env.getStreakHistoryCount(), 1);
     assert.ok(env.getTask(10).rewardedAt instanceof Date);
     assert.equal(env.getTask(10).estado_tarefa, "Finalizada");
+  });
+
+  it("tarefa real no dia já protegido acumula XP e torna o dia elegível", async () => {
+    const env = createInMemoryTaskStore({
+      users: [
+        {
+          id_usuario: 1,
+          xpPoints: 10,
+          level: 1,
+          coins: 0,
+          streakCount: 1,
+          longestStreak: 1,
+          lastActiveDay: "2026-11-28",
+          xpMultiplierExpiresAt: null,
+          totalTasksCompleted: 1,
+        },
+      ],
+      tasks: [
+        {
+          id_tarefa: 12,
+          id_usuario: 1,
+          titulo: "Tarefa após proteção",
+          estado_tarefa: "Pendente",
+          data_conclusao: null,
+          rewardedAt: null,
+        },
+      ],
+      streakHistory: [
+        { userId: 1, date: "2026-11-29", xp: 0, protected: true },
+      ],
+    });
+
+    const res = await executeTodoUpdateWithStore(env.store, 1, {
+      id: 12,
+      completed: true,
+    });
+
+    assert.equal(res.found && res.rewardGranted, true);
+    const history = env.getStreakHistory(1, "2026-11-29");
+    assert.deepEqual(history, { xp: 10, protected: true });
+    assert.equal(
+      isRealStreakDay({
+        protected: history?.protected ?? false,
+        xpEarned: history?.xp ?? 0,
+      }),
+      true,
+    );
+  });
+
+  it("gamificação preserva a proteção existente ao registrar XP com upsert", () => {
+    const gamification = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/gamification.ts"),
+      "utf8",
+    );
+
+    assert.match(gamification, /streakHistory\.upsert/);
+    assert.match(
+      gamification,
+      /xpEarned:\s*\{\s*increment:\s*rewardXp/,
+    );
   });
 
   it("retorna o tema desbloqueado quando a tarefa causa level-up", async () => {

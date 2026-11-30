@@ -18,17 +18,29 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  computeAchievementStreakRuns,
   computeCurrentRunFromEnd,
   computeLongestStreak,
   computeStreakRuns,
   computeTaskCompletionStreakUpdate,
+  countRealStreakDays,
   differenceInCalendarDaysUtc,
   getDateKeyInTimezone,
+  isRealStreakDay,
   runStreakProtection,
+  type StreakHistoryDay,
   type StreakProtectionCandidate,
   type StreakProtectionStore,
 } from "../src/lib/streak-utils.ts";
 import { computeBestStreakInDates } from "../src/lib/heatmap.ts";
+
+function makeStreakDay(
+  date: string,
+  protectedDay = false,
+  xpEarned = 0,
+): StreakHistoryDay {
+  return { date, protected: protectedDay, xpEarned };
+}
 
 // ---------------------------------------------------------------------------
 // 1. computeLongestStreak & computeCurrentRunFromEnd
@@ -141,6 +153,118 @@ describe("computeCurrentRunFromEnd & computeStreakRuns", () => {
         "2026-08-06",
       ]),
       4,
+    );
+  });
+});
+
+describe("computeAchievementStreakRuns — proteção elegível", () => {
+  it("conta dia protegido apenas como ponte entre dias reais", () => {
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", false, 10),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", false, 10),
+      ]).longestEligibleStreak,
+      3,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", true),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", true),
+      ]).longestEligibleStreak,
+      0,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", true),
+        makeStreakDay("2026-11-02", false, 10),
+        makeStreakDay("2026-11-03", true),
+      ]).longestEligibleStreak,
+      1,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", false, 10),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", true),
+        makeStreakDay("2026-11-04", false, 10),
+      ]).longestEligibleStreak,
+      4,
+    );
+  });
+
+  it("descarta proteção nas extremidades sem alterar o recorde exibido", () => {
+    const days = [
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", true),
+      makeStreakDay("2026-11-04", true),
+    ];
+
+    assert.equal(computeLongestStreak(days.map((day) => day.date)), 4);
+    assert.equal(
+      computeAchievementStreakRuns(days).longestEligibleStreak,
+      1,
+    );
+
+    const leadingProtection = [
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", false, 10),
+    ];
+    assert.equal(
+      computeAchievementStreakRuns(leadingProtection).longestEligibleStreak,
+      1,
+    );
+  });
+
+  it("trata dia protegido com XP como real e consolida datas duplicadas", () => {
+    const protectedWithXp = makeStreakDay("2026-11-01", true, 10);
+    assert.equal(isRealStreakDay(protectedWithXp), true);
+
+    const duplicateDates = [
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", false, 10),
+    ];
+    assert.equal(countRealStreakDays(duplicateDates), 2);
+    assert.equal(
+      computeAchievementStreakRuns(duplicateDates).longestEligibleStreak,
+      3,
+    );
+  });
+
+  it("quebra a sequência elegível quando há lacuna de calendário", () => {
+    const result = computeAchievementStreakRuns([
+      makeStreakDay("2026-10-31", false, 10),
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-02", false, 10),
+      makeStreakDay("2026-11-04", false, 10),
+    ]);
+
+    assert.equal(result.longestEligibleStreak, 3);
+    assert.deepEqual(result.eligibleRuns, [3, 1]);
+  });
+
+  it("real-prot hoje = 1 e tarefa real no dia seguinte forma sequência 3", () => {
+    const history = [
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+    ];
+    assert.equal(
+      computeAchievementStreakRuns(history).longestEligibleStreak,
+      1,
+    );
+
+    history.push(makeStreakDay("2026-11-03", false, 10));
+    assert.equal(
+      computeAchievementStreakRuns(history).longestEligibleStreak,
+      3,
     );
   });
 });
@@ -496,6 +620,94 @@ describe("Cron runStreakProtection — longestStreak e streakCount", () => {
     assert.equal(users.get(4)!.streakCount, 0);
     assert.equal(users.get(4)!.longestStreak, 5);
     assert.deepEqual(syncedAchievementUsers, []);
+  });
+
+  it("não protege nem consome escudo quando streakCount = 0", async () => {
+    const { store, users, history, syncedAchievementUsers } =
+      makeInMemoryProtectionStore({
+        users: [
+          {
+            id_usuario: 6,
+            streakCount: 0,
+            longestStreak: 0,
+            streakShields: 1,
+            streakFrozenUntil: null,
+          },
+        ],
+        historyByUser: new Map(),
+      });
+
+    const result = await runStreakProtection(
+      store,
+      new Date(2026, 7, 7, 8, 0, 0),
+    );
+
+    assert.deepEqual(result, {
+      protectedDays: 0,
+      resetStreaks: 0,
+      longestStreakUpdated: 0,
+    });
+    assert.equal(users.get(6)!.streakShields, 1);
+    assert.equal(history.get(6)?.length ?? 0, 0);
+    assert.deepEqual(syncedAchievementUsers, []);
+  });
+
+  it("não cria histórico de congelamento quando streakCount = 0", async () => {
+    const frozenUntil = new Date(2026, 7, 10, 0, 0, 0);
+    const { store, users, history, syncedAchievementUsers } =
+      makeInMemoryProtectionStore({
+        users: [
+          {
+            id_usuario: 7,
+            streakCount: 0,
+            longestStreak: 0,
+            streakShields: 0,
+            streakFrozenUntil: frozenUntil,
+          },
+        ],
+        historyByUser: new Map(),
+      });
+    const guardedStore: StreakProtectionStore = {
+      ...store,
+      findCandidateUsers: async () => [users.get(7)!],
+    };
+
+    const result = await runStreakProtection(
+      guardedStore,
+      new Date(2026, 7, 7, 8, 0, 0),
+    );
+
+    assert.deepEqual(result, {
+      protectedDays: 0,
+      resetStreaks: 0,
+      longestStreakUpdated: 0,
+    });
+    assert.equal(history.get(7)?.length ?? 0, 0);
+    assert.deepEqual(syncedAchievementUsers, []);
+  });
+
+  it("mantém o congelador ativo sem gerar proteção quando streakCount = 0", async () => {
+    const frozenUntil = new Date(2026, 7, 10, 0, 0, 0);
+    const { store, users } = makeInMemoryProtectionStore({
+      users: [
+        {
+          id_usuario: 8,
+          streakCount: 0,
+          longestStreak: 0,
+          streakShields: 0,
+          streakFrozenUntil: frozenUntil,
+        },
+      ],
+      historyByUser: new Map(),
+    });
+    const guardedStore: StreakProtectionStore = {
+      ...store,
+      findCandidateUsers: async () => [users.get(8)!],
+    };
+
+    await runStreakProtection(guardedStore, new Date(2026, 7, 7, 8, 0, 0));
+
+    assert.equal(users.get(8)!.streakFrozenUntil?.getTime(), frozenUntil.getTime());
   });
 
   it("não faz nada quando ontem já tem registro em streak_history", async () => {

@@ -63,7 +63,6 @@ export async function loadUserAchievementMetrics(
   const usuario = await client.usuario.findUnique({
     where: { id_usuario: userId },
     select: {
-      longestStreak: true,
       streakCount: true,
       level: true,
       xpPoints: true,
@@ -137,7 +136,7 @@ export async function loadUserAchievementMetrics(
     }),
     client.streakHistory.findMany({
       where: { userId },
-      select: { activityDate: true },
+      select: { activityDate: true, protected: true, xpEarned: true },
       orderBy: { activityDate: "asc" },
     }),
   ]);
@@ -146,7 +145,6 @@ export async function loadUserAchievementMetrics(
     userId,
     level: usuario.level,
     xpPoints: usuario.xpPoints,
-    longestStreak: usuario.longestStreak,
     streakCount: usuario.streakCount,
     timezone: usuario.timezone,
     totalTasksCompleted: usuario.totalTasksCompleted,
