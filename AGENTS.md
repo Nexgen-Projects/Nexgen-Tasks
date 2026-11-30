@@ -79,9 +79,9 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 ### XP, nível e streak
 
 - XP **só sobe** e nunca é gasto. Nível = `floor(xpPoints / 100) + 1`. Tarefa concluída = 10 XP (20 com multiplicador).
-- `src/lib/gamification.ts`: `applyTaskCompletionReward` e `applyTaskCompletionRewardInTx`. `src/lib/streak-utils.ts` é a fonte única do cálculo de sequência (`computeLongestStreak` etc.). Dias protegidos (escudo/congelamento) contam para o recorde `longestStreak`; o `streakCount` não é somado pelo escudo.
-- Cron de proteção: `src/app/api/cron/notifications/route.ts` (`handleStreakProtection`) atualiza `longestStreak` e chama `syncAchievements`.
-- Brecha conhecida e pendente: como dias protegidos contam, escudos podem desbloquear `streak_7`+ sem tarefas reais. Correção planejada: o cron só proteger quem tem `streakCount > 0` (`fix/streak-shield-abuse`).
+- `src/lib/gamification.ts`: `applyTaskCompletionReward` e `applyTaskCompletionRewardInTx`. `src/lib/streak-utils.ts` é a fonte única do cálculo de sequência (`computeLongestStreak` etc.). O recorde exibido (`longestStreak` e heatmap) continua contando dias protegidos (escudo/congelamento); o `streakCount` não é somado pelo escudo.
+- As conquistas `streak_*`, `phoenix` e `active_days_30` usam a sequência elegível de `streak_history`: dia real é `protected=false` OU `xpEarned > 0`; um bloco protegido entre dois dias reais conta como ponte; proteção isolada ou nas pontas não conta. `active_days_30` conta somente dias com atividade real. Funções: `computeAchievementStreakRuns` e `countRealStreakDays` em `src/lib/streak-utils.ts`.
+- Cron de proteção: `src/app/api/cron/notifications/route.ts` (`handleStreakProtection`) só protege quem tem `streakCount > 0`, atualiza `longestStreak` e chama `syncAchievements`. Com `streakCount = 0`, escudo e congelador não são consumidos; o congelador permanece válido até a data original, sem histórico, extensão de prazo ou reembolso. Se houver tarefa real antes de expirar, a proteção passa a valer normalmente.
 
 ### Recompensa única por tarefa
 
