@@ -70,24 +70,24 @@
 
 [data-theme="aurora"],
 .theme-aurora {
-  --primary: #67e8f9;
-  --secondary: #6ee7b7;
-  --background: #041420;
-  --background-2: #071d2b;
-  --subbackground: #0b2a3a;
-  --bgcard: #082433;
-  --text: #eafcff;
-  --subText: #a7d8e0;
-  --button: #0b4f5c;
+  --primary: #2dd4bf;
+  --secondary: #b170f8;
+  --background: #060d1f;
+  --background-2: #0b1530;
+  --subbackground: #15254d;
+  --bgcard: #0e1a3a;
+  --text: #eef4ff;
+  --subText: #b8c5e6;
+  --button: #312e81;
   --buttonRed: #fb7185;
-  --taskcompleted: #164e63;
-  --foreground: #eafcff;
-  --heatmap-0: #0b2a3a;
-  --heatmap-1: #155e75;
-  --heatmap-2: #0e7490;
-  --heatmap-3: #06b6d4;
-  --heatmap-4: #67e8f9;
-  --heatmap-border: rgba(234, 252, 255, 0.08);
+  --taskcompleted: #1e2a55;
+  --foreground: #eef4ff;
+  --heatmap-0: #15254d;
+  --heatmap-1: #134e4a;
+  --heatmap-2: #0f766e;
+  --heatmap-3: #14b8a6;
+  --heatmap-4: #5eead4;
+  --heatmap-border: rgba(238, 244, 255, 0.08);
   --heatmap-protected: #38bdf8;
 }
 
@@ -173,25 +173,25 @@
 
 [data-theme="gold"],
 .theme-gold {
-  --primary: #d4a638;
-  --secondary: #d8b04a;
-  --background: #11100e;
-  --background-2: #191714;
-  --subbackground: #25221c;
-  --bgcard: #181613;
-  --text: #fff8e6;
-  --subText: #d8c69f;
+  --primary: #8a5a00;
+  --secondary: #eab308;
+  --background: #faf7f0;
+  --background-2: #f3ede0;
+  --subbackground: #efe7d6;
+  --bgcard: #ffffff;
+  --text: #1f1a12;
+  --subText: #6b5c43;
   --button: #7c4a03;
-  --buttonRed: #fb7185;
-  --taskcompleted: #3a2a12;
-  --foreground: #fff8e6;
-  --heatmap-0: #1a140b;
-  --heatmap-1: #4a3512;
-  --heatmap-2: #7c5a17;
-  --heatmap-3: #a36a0b;
-  --heatmap-4: #f5c451;
-  --heatmap-border: rgba(255, 248, 230, 0.08);
-  --heatmap-protected: #38bdf8;
+  --buttonRed: #b91c1c;
+  --taskcompleted: #e6dcc8;
+  --foreground: #1f1a12;
+  --heatmap-0: #efe7d6;
+  --heatmap-1: #f2dfa2;
+  --heatmap-2: #eab308;
+  --heatmap-3: #c88a1e;
+  --heatmap-4: #8a5a00;
+  --heatmap-border: rgba(31, 26, 18, 0.08);
+  --heatmap-protected: #0369a1;
 }
 
 [data-theme="eclipse"],

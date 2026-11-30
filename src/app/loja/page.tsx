@@ -730,7 +730,7 @@ export default function LojaPage() {
                         </p>
                       )}
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -739,14 +739,19 @@ export default function LojaPage() {
                           }
                         }}
                         disabled={!previewAvailable}
-                        className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground) disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-label={
+                          previewAvailable ? "Visualizar tema" : "Preview bloqueado"
+                        }
+                        className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-(--subbackground) px-3 py-2.5 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground) disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {previewAvailable ? (
                           <Eye className="h-4 w-4" aria-hidden />
                         ) : (
                           <Lock className="h-4 w-4" aria-hidden />
-                        )}{" "}
-                        {previewAvailable ? "Visualizar" : "Preview bloqueado"}
+                        )}
+                        <span className="truncate">
+                          {previewAvailable ? "Visualizar" : "Bloqueado"}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -754,7 +759,7 @@ export default function LojaPage() {
                         disabled={
                           active || !unlocked || equippingTheme || loading
                         }
-                        className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
+                        className={`inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
                       >
                         {equippingTheme
                           ? "Equipando..."
@@ -789,7 +794,7 @@ const themeDetails = {
   },
   aurora: {
     description:
-      "Tons azul-petróleo com ciano glacial e verde-menta luminoso.",
+      "Azul-noite índigo com turquesa glacial e violeta boreal.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
   cyberpunk: {
@@ -809,7 +814,7 @@ const themeDetails = {
   },
   gold: {
     description:
-      "Uma paleta obsidiana com detalhes dourados para um visual sofisticado.",
+      "Champagne claro, branco suave e detalhes dourados para um visual elegante.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
   eclipse: {

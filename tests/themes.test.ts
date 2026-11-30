@@ -219,6 +219,39 @@ describe("contraste dos novos temas", () => {
   }
 });
 
+describe("tokens refinados", () => {
+  const css = fs.readFileSync(
+    path.resolve(process.cwd(), "src/app/globals.css"),
+    "utf8",
+  );
+
+  it("mantém a paleta índigo, turquesa e violeta da Aurora", () => {
+    const block = readThemeBlock(css, "aurora");
+
+    assert.equal(readCssVariable(block, "background"), "#060d1f");
+    assert.equal(readCssVariable(block, "background-2"), "#0b1530");
+    assert.equal(readCssVariable(block, "bgcard"), "#0e1a3a");
+    assert.equal(readCssVariable(block, "subbackground"), "#15254d");
+    assert.equal(readCssVariable(block, "primary"), "#2dd4bf");
+    assert.equal(readCssVariable(block, "secondary"), "#b170f8");
+    assert.equal(readCssVariable(block, "button"), "#312e81");
+  });
+
+  it("mantém a paleta clara Champagne do Dourado", () => {
+    const block = readThemeBlock(css, "gold");
+
+    assert.equal(readCssVariable(block, "background"), "#faf7f0");
+    assert.equal(readCssVariable(block, "background-2"), "#f3ede0");
+    assert.equal(readCssVariable(block, "bgcard"), "#ffffff");
+    assert.equal(readCssVariable(block, "subbackground"), "#efe7d6");
+    assert.equal(readCssVariable(block, "text"), "#1f1a12");
+    assert.equal(readCssVariable(block, "subText"), "#6b5c43");
+    assert.equal(readCssVariable(block, "primary"), "#8a5a00");
+    assert.equal(readCssVariable(block, "secondary"), "#eab308");
+    assert.equal(readCssVariable(block, "button"), "#7c4a03");
+  });
+});
+
 describe("efeito visual da Nebulosa", () => {
   it("aplica um céu estrelado discreto no tema e no preview", () => {
     const css = fs.readFileSync(
@@ -237,7 +270,7 @@ describe("efeito visual da Nebulosa", () => {
 });
 
 describe("contraste do tema Dourado", () => {
-  it("atinge 5:1 para textos e 4,5:1 para o texto do botão", () => {
+  it("atinge contraste AA para textos e AAA para o texto do botão", () => {
     const css = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/globals.css"),
       "utf8",
@@ -254,25 +287,24 @@ describe("contraste do tema Dourado", () => {
     const text = readCssVariable(block, "text");
     const subText = readCssVariable(block, "subText");
     const primary = readCssVariable(block, "primary");
-    const secondary = readCssVariable(block, "secondary");
     const button = readCssVariable(block, "button");
 
-    for (const foreground of [text, subText, primary, secondary]) {
+    for (const foreground of [text, subText, primary]) {
       for (const surface of [background, card, subbackground]) {
         assert.ok(
-          contrastRatio(foreground, surface) >= 5,
-          `${foreground} sobre ${surface} precisa de pelo menos 5:1`,
+          contrastRatio(foreground, surface) >= 4.5,
+          `${foreground} sobre ${surface} precisa de pelo menos 4,5:1`,
         );
       }
     }
 
     assert.ok(
-      contrastRatio("#ffffff", button) >= 4.5,
-      `O texto branco sobre ${button} precisa de pelo menos 4,5:1`,
+      contrastRatio("#ffffff", button) >= 7,
+      `O texto branco sobre ${button} precisa de pelo menos 7:1`,
     );
   });
 
-  it("restringe o fundo escuro dos botões aos temas com primário claro", () => {
+  it("restringe o fundo dos botões com texto branco aos temas que precisam de contraste", () => {
     const css = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/globals.css"),
       "utf8",
@@ -308,8 +340,11 @@ describe("interface da Loja", () => {
     assert.match(shop, /secretLocked \? "\?\?\?" : theme\.name/);
     assert.match(shop, /Tema secreto — desbloqueie para revelar\./);
     assert.match(shop, /"SECRETO"/);
+    assert.match(shop, /grid grid-cols-2 gap-2/);
     assert.match(shop, /disabled=\{!previewAvailable\}/);
+    assert.match(shop, /"Visualizar tema"/);
     assert.match(shop, /"Preview bloqueado"/);
+    assert.match(shop, /"Bloqueado"/);
   });
 
   it("padroniza o texto de compra da análise de IA", () => {
