@@ -5,7 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   GripVertical, ChevronDown, ChevronUp, Trash2, Pencil, Check,
-  Calendar, Flag, AlignLeft
+  Calendar, Clock, Flag, AlignLeft
 } from "lucide-react";
 
 export interface Todo {
@@ -15,6 +15,7 @@ export interface Todo {
   completed: boolean;
   priority: string;
   dueDate?: string | null;
+  dueTime?: string | null;
   order: number;
   createdAt: string;
 }
@@ -33,7 +34,8 @@ const priorityColors: Record<string, string> = {
   Baixa: "bg-blue-500",
 };
 
-function getDueDateStatus(dueDate?: string | null) {
+function getDueDateStatus(dueDate?: string | null, dueTime?: string | null) {
+  const timeSuffix = dueTime ? ` · ${dueTime}` : "";
   if (!dueDate) return { label: "Indefinido", color: "bg-gray-400/20 text-gray-500" };
 
   // Parse YYYY-MM-DD safely
@@ -47,10 +49,10 @@ function getDueDateStatus(dueDate?: string | null) {
   const diffDays = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   const formatted = `${String(due.getDate()).padStart(2, "0")}/${String(due.getMonth() + 1).padStart(2, "0")}/${due.getFullYear()}`;
 
-  if (diffDays < 0) return { label: "Atrasada", color: "bg-red-500 text-white" };
-  if (diffDays === 0) return { label: "Hoje", color: "bg-red-400 text-white" };
-  if (diffDays <= 3) return { label: "Próxima", color: "bg-yellow-400 text-yellow-900" };
-  return { label: formatted, color: "bg-green-500/20 text-green-700" };
+  if (diffDays < 0) return { label: `Atrasada${timeSuffix}`, color: "bg-red-500 text-white" };
+  if (diffDays === 0) return { label: `Hoje${timeSuffix}`, color: "bg-red-400 text-white" };
+  if (diffDays <= 3) return { label: `Próxima${timeSuffix}`, color: "bg-yellow-400 text-yellow-900" };
+  return { label: `${formatted}${timeSuffix}`, color: "bg-green-500/20 text-green-700" };
 }
 
 function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
@@ -60,6 +62,7 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
   const [editDesc, setEditDesc] = useState(todo.description || "");
   const [editPriority, setEditPriority] = useState(todo.priority);
   const [editDueDate, setEditDueDate] = useState(todo.dueDate || "");
+  const [editDueTime, setEditDueTime] = useState(todo.dueTime || "");
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: todo.id, disabled: todo.completed });
@@ -70,7 +73,7 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
     opacity: isDragging ? 0.5 : 1,
   };
 
-  const dueDateStatus = getDueDateStatus(todo.dueDate);
+  const dueDateStatus = getDueDateStatus(todo.dueDate, todo.dueTime);
 
   function handleSave() {
     onUpdate(todo.id, {
@@ -78,6 +81,7 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
       description: editDesc || null,
       priority: editPriority,
       dueDate: editDueDate || null,
+      dueTime: editDueTime || null,
     });
     setEditing(false);
   }
@@ -87,6 +91,7 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
     setEditDesc(todo.description || "");
     setEditPriority(todo.priority);
     setEditDueDate(todo.dueDate || "");
+    setEditDueTime(todo.dueTime || "");
     setEditing(false);
   }
 
@@ -134,7 +139,11 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {/* Due date badge */}
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${dueDateStatus.color}`}>
-            <Calendar className="w-3 h-3" />
+            {todo.dueTime ? (
+              <Clock className="w-3 h-3" aria-hidden />
+            ) : (
+              <Calendar className="w-3 h-3" aria-hidden />
+            )}
             {dueDateStatus.label}
           </span>
 
@@ -170,11 +179,12 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
                 rows={2}
                 className="w-full px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none resize-none"
               />
-              <div className="flex gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   value={editPriority}
                   onChange={(e) => setEditPriority(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none"
+                  aria-label="Prioridade"
+                  className="px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none"
                 >
                   <option value="Baixa">Baixa</option>
                   <option value="Normal">Normal</option>
@@ -184,8 +194,21 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
                 <input
                   type="date"
                   value={editDueDate}
-                  onChange={(e) => setEditDueDate(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none"
+                  aria-label="Prazo"
+                  onChange={(e) => {
+                    setEditDueDate(e.target.value);
+                    if (!e.target.value) setEditDueTime("");
+                  }}
+                  className="px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none"
+                />
+                <input
+                  type="time"
+                  step={60}
+                  value={editDueTime}
+                  disabled={!editDueDate}
+                  aria-label="Horário do prazo"
+                  onChange={(e) => setEditDueTime(e.target.value)}
+                  className="px-3 py-2 rounded-lg bg-[var(--subbackground)] text-[var(--text)] text-sm outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
               <div className="flex gap-2">
@@ -219,7 +242,12 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
                   <Flag className="w-3 h-3" /> {todo.priority}
                 </span>
                 <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${dueDateStatus.color}`}>
-                  <Calendar className="w-3 h-3" /> {dueDateStatus.label}
+                  {todo.dueTime ? (
+                    <Clock className="w-3 h-3" aria-hidden />
+                  ) : (
+                    <Calendar className="w-3 h-3" aria-hidden />
+                  )}
+                  {dueDateStatus.label}
                 </span>
               </div>
               <div className="flex gap-2 pt-1">

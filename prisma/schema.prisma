@@ -61,6 +61,7 @@ model Tarefa {
   titulo        String
   descricao     String?
   data_prazo    DateTime? @db.Date
+  horaVencimento String? @map("hora_vencimento")
   prioridade    String    @default("Normal")
   estado_tarefa String    @default("Pendente")
   ordem         Int       @default(0)

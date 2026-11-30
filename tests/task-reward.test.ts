@@ -27,6 +27,8 @@ type MemTask = {
   estado_tarefa: "Pendente" | "Finalizada";
   data_conclusao: Date | null;
   rewardedAt: Date | null;
+  dataPrazo?: Date | null;
+  horaVencimento?: string | null;
 };
 
 type MemUser = {
@@ -88,6 +90,7 @@ function createInMemoryTaskStore(opts: {
           ...t,
           data_conclusao: cloneDate(t.data_conclusao),
           rewardedAt: cloneDate(t.rewardedAt),
+          dataPrazo: cloneDate(t.dataPrazo ?? null),
         },
       ]),
     ),
@@ -119,6 +122,7 @@ function createInMemoryTaskStore(opts: {
             ...t,
             data_conclusao: cloneDate(t.data_conclusao),
             rewardedAt: cloneDate(t.rewardedAt),
+            dataPrazo: cloneDate(t.dataPrazo ?? null),
           },
         ]),
       ),
@@ -176,6 +180,7 @@ function createInMemoryTaskStore(opts: {
             return {
               estado_tarefa: task.estado_tarefa,
               rewardedAt: cloneDate(task.rewardedAt),
+              dataPrazo: cloneDate(task.dataPrazo ?? null),
             };
           },
           updateTaskFields: async (userId, taskId, data) => {
@@ -188,6 +193,12 @@ function createInMemoryTaskStore(opts: {
               task.data_conclusao = cloneDate(data.data_conclusao);
             }
             if (data.titulo !== undefined) task.titulo = data.titulo;
+            if (data.data_prazo !== undefined) {
+              task.dataPrazo = cloneDate(data.data_prazo);
+            }
+            if (data.horaVencimento !== undefined) {
+              task.horaVencimento = data.horaVencimento;
+            }
           },
           claimFirstCompletionReward: async (userId, taskId) => {
             const task = state.tasks.get(taskId);
@@ -867,5 +878,104 @@ describe("Recompensa única por tarefa (rewarded_at)", () => {
     assert.match(tasksPage, /<Star\b/);
     assert.match(tasksPage, /<Coins\b/);
     assert.doesNotMatch(tasksPage, /toast\.success\(`\+10 XP/);
+  });
+});
+
+describe("Horário opcional do prazo", () => {
+  function createDueTimeStore(task: Partial<MemTask> = {}) {
+    return createInMemoryTaskStore({
+      users: [
+        {
+          id_usuario: 1,
+          xpPoints: 0,
+          level: 1,
+          coins: 0,
+          streakCount: 0,
+          longestStreak: 0,
+          lastActiveDay: null,
+          xpMultiplierExpiresAt: null,
+          totalTasksCompleted: 0,
+        },
+      ],
+      tasks: [
+        {
+          id_tarefa: 50,
+          id_usuario: 1,
+          titulo: "Tarefa com prazo",
+          estado_tarefa: "Pendente",
+          data_conclusao: null,
+          rewardedAt: null,
+          dataPrazo: null,
+          horaVencimento: null,
+          ...task,
+        },
+      ],
+    });
+  }
+
+  it("atualiza o horário e preserva quando omitido", async () => {
+    const env = createDueTimeStore({
+      dataPrazo: new Date("2026-12-01T00:00:00.000Z"),
+    });
+
+    await executeTodoUpdateWithStore(env.store, 1, {
+      id: 50,
+      dueTime: "14:30",
+    });
+    assert.equal(env.getTask(50).horaVencimento, "14:30");
+
+    await executeTodoUpdateWithStore(env.store, 1, {
+      id: 50,
+      title: "Título alterado",
+    });
+    assert.equal(env.getTask(50).horaVencimento, "14:30");
+  });
+
+  it("alterar apenas a data preserva o horário; limpar a data limpa o horário", async () => {
+    const env = createDueTimeStore({
+      dataPrazo: new Date("2026-12-01T00:00:00.000Z"),
+      horaVencimento: "14:30",
+    });
+
+    await executeTodoUpdateWithStore(env.store, 1, {
+      id: 50,
+      dueDate: "2026-12-02",
+    });
+    assert.equal(
+      env.getTask(50).dataPrazo?.toISOString().slice(0, 10),
+      "2026-12-02",
+    );
+    assert.equal(env.getTask(50).horaVencimento, "14:30");
+
+    await executeTodoUpdateWithStore(env.store, 1, {
+      id: 50,
+      dueDate: null,
+    });
+    assert.equal(env.getTask(50).dataPrazo, null);
+    assert.equal(env.getTask(50).horaVencimento, null);
+  });
+
+  it("rejeita horário inválido e horário sem data sem alterar a tarefa", async () => {
+    const env = createDueTimeStore();
+
+    await assert.rejects(
+      () =>
+        executeTodoUpdateWithStore(env.store, 1, {
+          id: 50,
+          dueTime: "25:30",
+        }),
+      /Horário de prazo inválido/,
+    );
+    await assert.rejects(
+      () =>
+        executeTodoUpdateWithStore(env.store, 1, {
+          id: 50,
+          dueTime: "14:30",
+        }),
+      /Informe também a data do prazo/,
+    );
+
+    assert.equal(env.getTask(50).dataPrazo, null);
+    assert.equal(env.getTask(50).horaVencimento, null);
   });
 });

@@ -202,6 +202,7 @@ function TasksPageContent() {
     description?: string;
     priority: string;
     dueDate?: string;
+    dueTime?: string;
   }) {
     const res = await fetch("/api/todos", {
       method: "POST",
