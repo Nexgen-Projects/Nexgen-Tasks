@@ -1,4 +1,4 @@
-﻿import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 import { syncAchievements } from "@/lib/achievements";
 import type { RecommendationResponse } from "@/lib/recommendation";
@@ -165,7 +165,7 @@ export async function GET() {
     return NextResponse.json(
       {
         error:
-          "Limite diÃ¡rio de consultas gratuitas atingido. Compre consultas extras na loja para continuar.",
+          "Limite diário de consultas gratuitas atingido. Compre consultas extras na loja para continuar.",
       },
       { status: 429 },
     );
