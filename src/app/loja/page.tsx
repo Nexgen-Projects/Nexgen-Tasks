@@ -6,14 +6,12 @@ import {
   Coins,
   Eye,
   Lock,
-  Menu,
   MoonStar,
   Shield,
   Snowflake,
   Sparkles,
   Star,
   Sun,
-  User,
   X,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
@@ -24,8 +22,7 @@ import {
   purchaseAdvancedAi,
   purchaseStreakFreeze,
 } from "./actions";
-import NexgenLogo from "@/components/NexgenLogo";
-import Sidebar from "@/components/Sidebar";
+import MobileNavigation from "@/components/MobileNavigation";
 import {
   notifyUnlockedAchievements,
   notifyUnlockedThemes,
@@ -38,7 +35,6 @@ import {
   type ThemeCatalogEntry,
   type ThemeId,
 } from "@/lib/themes";
-import { useSession } from "next-auth/react";
 
 const SHOP_ITEM_COST = 500;
 
@@ -154,8 +150,6 @@ export default function LojaPage() {
   const [buyingFreeze, setBuyingFreeze] = useState(false);
   const [buyingAdvancedAi, setBuyingAdvancedAi] = useState(false);
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
-  const [showSidebar, setShowSidebar] = useState(false);
-  const { data: session } = useSession();
 
   useEffect(() => {
     void (async () => {
@@ -342,16 +336,29 @@ export default function LojaPage() {
   return (
     <>
       {previewThemeClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 py-6 backdrop-blur-sm">
+        <div
+          className="fixed inset-x-0 top-0 z-50 flex h-screen items-center justify-center bg-slate-950/70 px-4 backdrop-blur-sm"
+          style={{
+            height: "100dvh",
+            paddingTop: "max(1.5rem, env(safe-area-inset-top))",
+            paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
           <div
-            className={`w-full max-w-3xl rounded-[28px] border border-white/20 bg-(--bgcard) p-5 shadow-2xl ${previewThemeClass}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="theme-preview-title"
+            className={`max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[28px] border border-white/20 bg-(--bgcard) p-5 shadow-2xl ${previewThemeClass}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.24em] text-(--subText)">
                   Preview
                 </p>
-                <h3 className="mt-2 text-xl font-bold text-(--text)">
+                <h3
+                  id="theme-preview-title"
+                  className="mt-2 text-xl font-bold text-(--text)"
+                >
                   {themeLabel(activePreviewTheme)}
                 </h3>
               </div>
@@ -416,50 +423,7 @@ export default function LojaPage() {
           theme="colored"
         />
 
-        <header className="sticky top-0 z-20 border-b border-[var(--subbackground)]/60 bg-[var(--background)]/88 backdrop-blur-lg lg:hidden">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <NexgenLogo className="h-8 w-8" />
-              <div>
-                <h1 className="truncate text-lg font-bold text-[var(--text)]">
-                  Agenda Semanal
-                </h1>
-                <p className="text-xs text-[var(--subText)]">
-                  Blocos fixos da sua rotina
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden items-center gap-2 text-sm text-[var(--subText)] sm:flex">
-                {session?.user?.image ? (
-                  <img
-                    src={session.user.image}
-                    alt=""
-                    className="h-7 w-7 rounded-full object-cover"
-                  />
-                ) : (
-                  <User className="h-5 w-5" />
-                )}
-                <span>
-                  {session?.user?.name || session?.user?.email?.split("@")[0]}
-                </span>
-                {state.isAdmin && (
-                  <span className="ml-2 rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-400">
-                    ADMIN
-                  </span>
-                )}
-              </div>
-              <button
-                onClick={() => setShowSidebar(true)}
-                className="rounded-full p-2 transition hover:bg-[var(--subbackground)]"
-              >
-                <Menu className="h-6 w-6 text-[var(--text)]" />
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <Sidebar isOpen={showSidebar} onClose={() => setShowSidebar(false)} />
+        <MobileNavigation />
         <main className="mx-auto flex flex-col gap-6 max-w-[1600px] px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
