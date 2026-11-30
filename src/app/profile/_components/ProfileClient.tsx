@@ -1,0 +1,192 @@
+"use client";
+
+import { useState } from "react";
+import { signOut } from "next-auth/react";
+import { Lock, LogOut, Trash2 } from "lucide-react";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import ConfirmModal from "@/components/ConfirmModal";
+import ProfileShowcase, {
+  type ProfileShowcaseUser,
+} from "@/components/profile/ProfileShowcase";
+import type {
+  FeaturedAchievement,
+  ProfileShowcaseStats,
+} from "@/lib/profile-showcase";
+import type { ThemeCatalogEntry } from "@/lib/themes";
+
+type ProfileClientProps = {
+  user: ProfileShowcaseUser;
+  theme: ThemeCatalogEntry;
+  stats: ProfileShowcaseStats;
+  achievements: FeaturedAchievement[];
+  timeZone: string;
+  memberSince: string | null;
+};
+
+export default function ProfileClient({
+  user,
+  theme,
+  stats,
+  achievements,
+  timeZone,
+  memberSince,
+}: ProfileClientProps) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const isCredentialsUser = Boolean(user.isCredentials);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("As senhas não coincidem");
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error("Nova senha deve ter no mínimo 6 caracteres");
+      return;
+    }
+
+    setChangingPassword(true);
+    const res = await fetch("/api/user/change-password", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+
+    const data = await res.json();
+    setChangingPassword(false);
+
+    if (!res.ok) {
+      toast.error(data.error);
+    } else {
+      toast.success("Senha alterada com sucesso!");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    const res = await fetch("/api/user/delete", { method: "DELETE" });
+
+    if (res.ok) {
+      signOut({ callbackUrl: "/login" });
+    } else {
+      toast.error("Erro ao deletar conta");
+      setDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--background)]">
+      <ToastContainer position="bottom-left" autoClose={3000} theme="colored" />
+
+      <main className="flex flex-col gap-6 mx-auto max-w-[1600px] px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
+        <h1 className="text-3xl font-bold gradient-text mb-2">Meu Perfil</h1>
+
+        <ProfileShowcase
+          user={user}
+          theme={theme}
+          stats={stats}
+          achievements={achievements}
+          timeZone={timeZone}
+          memberSince={memberSince}
+          isOwner
+        />
+
+        {isCredentialsUser && (
+          <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md">
+            <h3 className="text-lg font-bold text-[var(--text)] flex items-center gap-2 mb-4">
+              <Lock className="w-5 h-5 text-[var(--primary)]" aria-hidden />
+              Alterar Senha
+            </h3>
+
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <input
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Senha atual"
+                className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
+                placeholder:text-[var(--subText)] outline-none focus:ring-2 focus:ring-[var(--primary)] transition"
+              />
+              <input
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Nova senha (mín. 6 caracteres)"
+                className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
+                placeholder:text-[var(--subText)] outline-none focus:ring-2 focus:ring-[var(--primary)] transition"
+              />
+              <input
+                type="password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirmar nova senha"
+                className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
+                placeholder:text-[var(--subText)] outline-none focus:ring-2 focus:ring-[var(--primary)] transition"
+              />
+              <button
+                type="submit"
+                disabled={changingPassword}
+                className="w-full py-2.5 rounded-full font-bold text-[var(--background)]
+                bg-[var(--text)] hover:opacity-90 disabled:opacity-50 transition-all"
+              >
+                {changingPassword ? "Alterando..." : "Alterar Senha"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md border border-red-500/20">
+          <h3 className="text-lg font-bold text-[var(--text)] flex items-center gap-2 mb-2">
+            <Trash2 className="w-5 h-5 text-red-500" aria-hidden /> Zona de
+            Perigo
+          </h3>
+          <p className="text-sm text-[var(--subText)] mb-4">
+            Ao deletar sua conta, todos os seus dados e tarefas serão
+            permanentemente removidos. Esta ação não pode ser desfeita.
+          </p>
+          <button
+            onClick={() => setShowDeleteConfirm(true)}
+            disabled={deleting}
+            className="px-6 py-2.5 rounded-full font-bold text-[var(--background)]
+            bg-[var(--text)] border border-red-500/40
+            hover:opacity-90 disabled:opacity-50 transition-all"
+          >
+            {deleting ? "Deletando..." : "Deletar Minha Conta"}
+          </button>
+        </div>
+
+        <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md border border-red-500/20">
+          <button
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--text)] transition-all hover:bg-red-500/10"
+          >
+            <LogOut className="h-4 w-4 text-red-500" aria-hidden />
+            <span>Sair</span>
+          </button>
+        </div>
+
+        {showDeleteConfirm && (
+          <ConfirmModal
+            message="Tem certeza que deseja deletar sua conta? Todos os dados serão perdidos permanentemente."
+            onConfirm={handleDeleteAccount}
+            onCancel={() => setShowDeleteConfirm(false)}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
