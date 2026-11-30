@@ -473,146 +473,183 @@ export default function LojaPage() {
               )}
             </div>
           </div>
-          <section className="grid gap-4 lg:grid-cols-3">
-            <article className="rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-500">
-                  <Shield className="h-6 w-6" />
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <article className="flex h-full flex-col justify-between rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-500">
+                    <Shield className="h-6 w-6" aria-hidden />
+                  </div>
+                  <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500">
+                    Destaque
+                  </span>
                 </div>
-                <span className="rounded-full bg-(--subbackground) px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-(--subText)">
-                  Destaque
-                </span>
-              </div>
-              <h2 className="mt-4 text-xl font-bold text-(--text)">
-                Escudo de Streak
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-(--subText)">
-                Proteja sua sequência de dias quando você perder uma atividade.
-                O escudo evita a quebra da streak e marca o dia como protegido
-                no calendário.
-              </p>
-              <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                <p>Funciona automaticamente no próximo ciclo diário.</p>
-              </div>
-              <button
-                onClick={handleBuyShield}
-                disabled={
-                  buying ||
-                  loading ||
-                  (!state.isAdmin && state.coins < SHOP_ITEM_COST)
-                }
-                className="mt-5 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {buying
-                  ? "Comprando..."
-                  : state.isAdmin
-                    ? `Resgatar (Admin)`
-                    : `Comprar por ${SHOP_ITEM_COST} moedas`}
-              </button>
-            </article>
-
-            <article
-              className={`rounded-3xl border p-5 shadow-sm ${isXpMultiplierActive ? "border-amber-400/60 bg-amber-500/10" : "border-(--subbackground) bg-(--bgcard)"}`}
-            >
-              <div className="flex items-center justify-between">
-                <div
-                  className={`rounded-2xl p-3 ${isXpMultiplierActive ? "bg-amber-500/20 text-amber-400" : "bg-(--subbackground) text-(--subText)"}`}
-                >
-                  <Star className="h-6 w-6" />
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${isXpMultiplierActive ? "bg-amber-500/20 text-amber-400" : state.level >= 2 ? "bg-sky-500/10 text-sky-500" : "bg-slate-500/10 text-slate-400"}`}
-                >
-                  {isXpMultiplierActive
-                    ? "Ativo"
-                    : state.level >= 2
-                      ? "Disponível"
-                      : "Bloqueado"}
-                </span>
-              </div>
-              <h2 className="mt-4 text-xl font-bold text-(--text)">
-                Multiplicador de recompensas
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-(--subText)">
-                Dobre o XP e as moedas de cada tarefa concluída por 24 horas.
-              </p>
-              <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                <p>Preço: 300 moedas • Requer nível 2.</p>
-                {isXpMultiplierActive && (
-                  <p className="mt-1 text-amber-400">
-                    Ativo até{" "}
-                    {new Date(state.xpMultiplierExpiresAt!).toLocaleString(
-                      "pt-BR",
-                    )}
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={handleBuyXpMultiplier}
-                disabled={
-                  buyingMultiplier ||
-                  loading ||
-                  (!state.isAdmin && state.level < 2) ||
-                  (!state.isAdmin && state.coins < 300)
-                }
-                className="mt-5 w-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {buyingMultiplier
-                  ? "Ativando..."
-                  : state.isAdmin
-                    ? "Ativar (Admin)"
-                    : "Comprar por 300 moedas"}
-              </button>
-            </article>
-
-            <article
-              className={`rounded-3xl border p-5 shadow-sm ${isStreakFrozen ? "border-cyan-400/60 bg-cyan-500/10" : "border-(--subbackground) bg-(--bgcard)"}`}
-            >
-              <div className="flex items-center justify-between">
-                <div
-                  className={`rounded-2xl p-3 ${isStreakFrozen ? "bg-cyan-500/20 text-cyan-400" : "bg-(--subbackground) text-(--subText)"}`}
-                >
-                  <Snowflake className="h-6 w-6" />
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${isStreakFrozen ? "bg-cyan-500/20 text-cyan-400" : "bg-slate-500/10 text-slate-400"}`}
-                >
-                  {isStreakFrozen ? "Ativo" : "Consumível"}
-                </span>
-              </div>
-              <h2 className="mt-4 text-xl font-bold text-(--text)">
-                Congelador de Streak
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-(--subText)">
-                Pause o reset da sua streak por 7 dias e viaje sem perder o
-                progresso acumulado.
-              </p>
-              <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                <p>
-                  Preço: 800 moedas • Ativa até{" "}
-                  {isStreakFrozen
-                    ? new Date(state.streakFrozenUntil!).toLocaleDateString(
-                        "pt-BR",
-                      )
-                    : "uma data futura"}
-                  .
+                <h2 className="mt-4 text-xl font-bold text-(--text)">
+                  Escudo de Streak
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-(--subText)">
+                  Proteja sua sequência de dias quando você perder uma atividade.
+                  O escudo evita a quebra da streak e marca o dia como protegido
+                  no calendário.
                 </p>
               </div>
-              <button
-                onClick={handleBuyFreeze}
-                disabled={
-                  buyingFreeze ||
-                  loading ||
-                  (!state.isAdmin && state.coins < 800)
-                }
-                className="mt-5 w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {buyingFreeze
-                  ? "Ativando..."
-                  : state.isAdmin
-                    ? "Ativar (Admin)"
-                    : "Comprar por 800 moedas"}
-              </button>
+              <div className="mt-4">
+                <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
+                  <p>Funciona automaticamente no próximo ciclo diário.</p>
+                </div>
+                <button
+                  onClick={handleBuyShield}
+                  disabled={
+                    buying ||
+                    loading ||
+                    (!state.isAdmin && state.coins < SHOP_ITEM_COST)
+                  }
+                  className="mt-4 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {buying
+                    ? "Comprando..."
+                    : state.isAdmin
+                      ? `Resgatar (Admin)`
+                      : `Comprar por ${SHOP_ITEM_COST} moedas`}
+                </button>
+              </div>
+            </article>
+
+            <article className="flex h-full flex-col justify-between rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-500">
+                    <Star className="h-6 w-6" aria-hidden />
+                  </div>
+                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-amber-500">
+                    {isXpMultiplierActive
+                      ? "Ativo"
+                      : state.level >= 2
+                        ? "Disponível"
+                        : "Bloqueado"}
+                  </span>
+                </div>
+                <h2 className="mt-4 text-xl font-bold text-(--text)">
+                  Multiplicador de recompensas
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-(--subText)">
+                  Dobre o XP e as moedas de cada tarefa concluída por 24 horas.
+                </p>
+              </div>
+              <div className="mt-4">
+                <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
+                  <p>Requer nível 2.</p>
+                  {isXpMultiplierActive && (
+                    <p className="mt-1 text-amber-500">
+                      Ativo até{" "}
+                      {new Date(state.xpMultiplierExpiresAt!).toLocaleString(
+                        "pt-BR",
+                      )}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={handleBuyXpMultiplier}
+                  disabled={
+                    buyingMultiplier ||
+                    loading ||
+                    (!state.isAdmin && state.level < 2) ||
+                    (!state.isAdmin && state.coins < 300)
+                  }
+                  className="mt-4 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {buyingMultiplier
+                    ? "Ativando..."
+                    : state.isAdmin
+                      ? "Ativar (Admin)"
+                      : "Comprar por 300 moedas"}
+                </button>
+              </div>
+            </article>
+
+            <article className="flex h-full flex-col justify-between rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="rounded-2xl bg-cyan-500/10 p-3 text-cyan-500">
+                    <Snowflake className="h-6 w-6" aria-hidden />
+                  </div>
+                  <span className="rounded-full bg-cyan-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">
+                    {isStreakFrozen ? "Ativo" : "Consumível"}
+                  </span>
+                </div>
+                <h2 className="mt-4 text-xl font-bold text-(--text)">
+                  Congelador de Streak
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-(--subText)">
+                  Pause o reset da sua streak por 7 dias e viaje sem perder o
+                  progresso acumulado.
+                </p>
+              </div>
+              <div className="mt-4">
+                <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
+                  <p>
+                    {isStreakFrozen
+                      ? `Ativo até ${new Date(state.streakFrozenUntil!).toLocaleDateString("pt-BR")}.`
+                      : "Duração de 7 dias."}
+                  </p>
+                </div>
+                <button
+                  onClick={handleBuyFreeze}
+                  disabled={
+                    buyingFreeze ||
+                    loading ||
+                    (!state.isAdmin && state.coins < 800)
+                  }
+                  className="mt-4 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {buyingFreeze
+                    ? "Ativando..."
+                    : state.isAdmin
+                      ? "Ativar (Admin)"
+                      : "Comprar por 800 moedas"}
+                </button>
+              </div>
+            </article>
+
+            <article className="flex h-full flex-col justify-between rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="rounded-2xl bg-violet-500/10 p-3 text-violet-500">
+                    <BrainCircuit className="h-6 w-6" aria-hidden />
+                  </div>
+                  <span className="rounded-full bg-violet-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-violet-500">
+                    {state.purchasedAiQueries > 0 ? "Ativo" : "Disponível"}
+                  </span>
+                </div>
+                <h2 className="mt-4 text-xl font-bold text-(--text)">
+                  Análise Avançada da IA
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-(--subText)">
+                  Compre um uso extra para a IA mapear melhor seu backlog e gerar
+                  recomendações mais profundas na tela “Consultar IA”.
+                </p>
+              </div>
+              <div className="mt-4">
+                <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
+                  <p>Consultas extras: {state.purchasedAiQueries}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleBuyAdvancedAi}
+                  disabled={
+                    buyingAdvancedAi ||
+                    loading ||
+                    (!state.isAdmin && state.coins < 150)
+                  }
+                  className="mt-4 w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {buyingAdvancedAi
+                    ? "Processando..."
+                    : state.isAdmin
+                      ? "Resgatar (Admin)"
+                      : "Comprar (150 moedas)"}
+                </button>
+              </div>
             </article>
           </section>
 
@@ -702,50 +739,6 @@ export default function LojaPage() {
                 </article>
               );
             })}
-          </section>
-
-          <section className="rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-(--subText)">
-                  Upgrade
-                </p>
-                <h2 className="mt-2 text-xl font-bold text-(--text)">
-                  Análise Avançada da IA
-                </h2>
-              </div>
-              <div className="rounded-2xl bg-(--subbackground) p-3 text-(--primary)">
-                <BrainCircuit className="h-6 w-6" />
-              </div>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-(--subText)">
-              Compre um uso extra para a IA mapear melhor seu backlog e gerar
-              recomendações mais profundas na tela “Consultar IA”.
-            </p>
-            <div className="mt-4 flex items-center justify-between rounded-2xl bg-(--subbackground) px-4 py-3 text-sm text-(--subText)">
-              <span>
-                Preço: 150 moedas • Consultas extras: {state.purchasedAiQueries}
-              </span>
-              <span>
-                {state.purchasedAiQueries > 0 ? "Ativo" : "Disponível"}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleBuyAdvancedAi}
-              disabled={
-                buyingAdvancedAi ||
-                loading ||
-                (!state.isAdmin && state.coins < 150)
-              }
-              className="mt-5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {buyingAdvancedAi
-                ? "Processando..."
-                : state.isAdmin
-                  ? "Resgatar (Admin)"
-                  : "Comprar (150 moedas)"}
-            </button>
           </section>
         </main>
       </div>
