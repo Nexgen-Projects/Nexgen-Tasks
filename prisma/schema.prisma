@@ -48,6 +48,7 @@ model Usuario {
   tarefas      Tarefa[]
   weeklyTasks  WeeklyTask[]
   backlogGoals BacklogGoal[]
+  notes        Note[]
   streakHistory StreakHistory[]
   achievements UserAchievement[]
   notificationSettings NotificationSettings?
@@ -125,6 +126,23 @@ model BacklogGoal {
 
   @@index([userId, status, priority])
   @@map("backlog_goal")
+}
+
+// Anotações não rendem XP nem moedas.
+// updated_at é atualizado somente pelo Prisma (@updatedAt); não há trigger no banco.
+model Note {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  content   String?
+  pinned    Boolean  @default(false)
+  color     String   @default("default")
+  userId    Int      @map("id_usuario")
+  user      Usuario  @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, pinned(sort: Desc), updatedAt(sort: Desc)])
+  @@map("note")
 }
 
 model NotificationSettings {

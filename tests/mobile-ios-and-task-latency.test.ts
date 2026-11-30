@@ -148,6 +148,8 @@ describe("navegação mobile e layout iOS", () => {
     assert.match(header, /usePathname\(\)/);
     assert.match(header, /title: "Minhas Tarefas"/);
     assert.match(header, /title: "Meu Backlog"/);
+    assert.match(header, /title: "Anotações"/);
+    assert.match(header, /subtitle: "Ideias e lembretes em um só lugar"/);
     assert.match(header, /title: "Conquistas"/);
     assert.match(header, /title: "Loja"/);
     assert.match(header, /title: "Meu Perfil"/);
@@ -163,6 +165,9 @@ describe("navegação mobile e layout iOS", () => {
       assert.doesNotMatch(page, /Agenda Semanal\s*<\/h1>/);
       assert.doesNotMatch(page, /setShowSidebar/);
     }
+
+    const notes = readSource("src/app/notes/_components/NotesPageClient.tsx");
+    assert.match(notes, /<MobileNavigation \/>/);
   });
 
   it("adiciona menu mobile sem introduzir sidebar desktop nas páginas simples", () => {
@@ -205,5 +210,46 @@ describe("navegação mobile e layout iOS", () => {
     assert.match(shop, /max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain/);
     assert.match(shop, /role="dialog"/);
     assert.match(shop, /aria-modal="true"/);
+  });
+});
+
+describe("página de anotações", () => {
+  it("protege a rota canônica e redireciona o alias", () => {
+    const page = readSource("src/app/notes/page.tsx");
+    const alias = readSource("src/app/anotacoes/page.tsx");
+
+    assert.match(page, /getServerSession\(authOptions\)/);
+    assert.match(page, /redirect\("\/login"\)/);
+    assert.match(page, /prisma\.note\.findMany/);
+    assert.match(page, /orderBy: \[\{ pinned: "desc" \}, \{ updatedAt: "desc" \}\]/);
+    assert.match(alias, /redirect\("\/notes"\)/);
+  });
+
+  it("usa trava de envio, pin otimista e ConfirmModal para exclusão", () => {
+    const client = readSource("src/app/notes/_components/NotesPageClient.tsx");
+    const editor = readSource("src/app/notes/_components/NoteEditorModal.tsx");
+
+    assert.match(client, /noteMatchesSearch\(note, searchTerm\)/);
+    assert.match(client, /toggleNotePin\(notes, note\.id, !note\.pinned\)/);
+    assert.match(client, /setNotes\(previousNotes\)/);
+    assert.match(client, /<ConfirmModal/);
+    assert.match(client, /loading=\{isDeleting\}/);
+    assert.match(editor, /submitLockRef = useRef\(false\)/);
+    assert.match(editor, /if \(!title\.trim\(\) \|\| submitLockRef\.current\) return/);
+    assert.match(editor, /disabled=\{isSubmitting\}/);
+  });
+
+  it("aplica contraste validado e layout seguro para mobile iOS", () => {
+    const card = readSource("src/app/notes/_components/NoteCard.tsx");
+    const editor = readSource("src/app/notes/_components/NoteEditorModal.tsx");
+    const lib = readSource("src/lib/notes.ts");
+
+    assert.match(lib, /mixPercent: 16/);
+    assert.match(card, /getNoteColorBackground\(note\.color\)/);
+    assert.match(editor, /getNoteColorBackground\(preset\.value\)/);
+    assert.match(editor, /max-h-\[90dvh\][^"]*overflow-y-auto overscroll-contain/);
+    assert.match(editor, /safe-area-inset-top/);
+    assert.match(editor, /safe-area-inset-bottom/);
+    assert.match(editor, /text-base/);
   });
 });

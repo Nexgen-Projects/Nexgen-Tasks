@@ -111,6 +111,15 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - `usuario.unlockedThemes` (String[]) e `currentTheme` persistem o acesso e a escolha. CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>`; `Providers.tsx` usa `ThemeProvider` e `ThemeSync`. Equipar `default` preserva o modo escuro; tema inválido cai para `default`.
 - O tema Dourado tem contraste validado por teste e overrides de botão restritos a `[data-theme="gold"], .theme-gold`, sem alterar os demais temas. Nenhuma migration foi necessária.
 
+### Anotações
+
+- Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Conteúdo em texto simples, sem Markdown.
+- Modelo `Note` mapeado para `note`, com UUID, `title`, `content`, `pinned`, `color`, `userId`/`id_usuario`, `createdAt` e `updatedAt`. Relação com `Usuario` usa `onDelete: Cascade`.
+- Cores permitidas: `default`, `yellow`, `blue`, `green`, `pink` e `purple`. A interface usa mistura de cor sobre `var(--bgcard)` para preservar contraste em todos os temas.
+- **Anotações não rendem XP nem moedas** e não passam pelo motor de gamificação.
+- **`updated_at` só é atualizado pelo Prisma (`@updatedAt`); não existe trigger no banco.** Scripts SQL que alterarem notas diretamente precisam manter `updated_at` manualmente.
+- APIs: `GET/POST /api/notes` e `PATCH/DELETE /api/notes/[id]`. Todas filtram pelo `id_usuario` da sessão; PATCH retorna a nota atualizada e serializada.
+
 ### Modo Admin e ferramentas de teste
 
 - Autorização central em `src/lib/admin-auth.ts`: `requireAdminMode()` exige sessão, `Usuario.role === "USER_ADMIN"` e cookie exato `admin_mode_enabled=true`. Sem sessão retorna 401; role incorreto ou Modo Admin desligado retorna 403.

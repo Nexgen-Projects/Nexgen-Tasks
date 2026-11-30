@@ -26,6 +26,10 @@ const pageHeaders: Record<string, { title: string; subtitle: string }> = {
     title: "Meu Backlog",
     subtitle: "Cursos, projetos e stacks",
   },
+  "/notes": {
+    title: "Anotações",
+    subtitle: "Ideias e lembretes em um só lugar",
+  },
   "/conquistas": {
     title: "Conquistas",
     subtitle: "Seu progresso e atividade",
