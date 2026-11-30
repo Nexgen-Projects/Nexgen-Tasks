@@ -120,6 +120,101 @@ export function computeCurrentRunFromEnd(sortedDates: string[]): number {
   return computeStreakRuns(sortedDates).currentRunFromEnd;
 }
 
+export type StreakHistoryDay = {
+  date: string;
+  protected: boolean;
+  xpEarned: number;
+};
+
+export type AchievementStreakRuns = {
+  longestEligibleStreak: number;
+  currentEligibleRunFromEnd: number;
+  eligibleRuns: number[];
+};
+
+export function isRealStreakDay(
+  day: Pick<StreakHistoryDay, "protected" | "xpEarned">,
+): boolean {
+  return !day.protected || day.xpEarned > 0;
+}
+
+export function countRealStreakDays(
+  sortedDays: readonly StreakHistoryDay[],
+): number {
+  const realDates = new Set<string>();
+
+  for (const day of sortedDays) {
+    if (isRealStreakDay(day)) {
+      realDates.add(day.date);
+    }
+  }
+
+  return realDates.size;
+}
+
+export function computeAchievementStreakRuns(
+  sortedDays: readonly StreakHistoryDay[],
+): AchievementStreakRuns {
+  const days: StreakHistoryDay[] = [];
+
+  for (const day of sortedDays) {
+    const previous = days.at(-1);
+    if (previous?.date === day.date) {
+      days[days.length - 1] = {
+        date: day.date,
+        protected: previous.protected && day.protected,
+        xpEarned: previous.xpEarned + day.xpEarned,
+      };
+    } else {
+      days.push({ ...day });
+    }
+  }
+
+  const eligibleRuns: number[] = [];
+  let currentEligibleRunFromEnd = 0;
+  let runStart = 0;
+
+  while (runStart < days.length) {
+    let runEnd = runStart + 1;
+    while (
+      runEnd < days.length &&
+      differenceInCalendarDaysUtc(days[runEnd - 1].date, days[runEnd].date) === 1
+    ) {
+      runEnd += 1;
+    }
+
+    let firstRealIndex = -1;
+    let lastRealIndex = -1;
+
+    for (let i = runStart; i < runEnd; i += 1) {
+      if (isRealStreakDay(days[i])) {
+        if (firstRealIndex === -1) firstRealIndex = i;
+        lastRealIndex = i;
+      }
+    }
+
+    if (firstRealIndex === -1) {
+      currentEligibleRunFromEnd = 0;
+    } else {
+      // Proteção só conta como ponte entre dias reais; extremidades são descartadas.
+      const eligibleLength = lastRealIndex - firstRealIndex + 1;
+      eligibleRuns.push(eligibleLength);
+      currentEligibleRunFromEnd = eligibleLength;
+    }
+
+    runStart = runEnd;
+  }
+
+  return {
+    longestEligibleStreak: eligibleRuns.reduce(
+      (longest, length) => Math.max(longest, length),
+      0,
+    ),
+    currentEligibleRunFromEnd,
+    eligibleRuns,
+  };
+}
+
 /**
  * Calcula a atualização de streak ao concluir uma tarefa no fluxo de gamificação
  * (`applyTaskCompletionReward`), preservando exatamente a regra incremental:

@@ -21,7 +21,6 @@ function buildRawInputs(
     userId: 1,
     level: 1,
     xpPoints: 0,
-    longestStreak: 0,
     streakCount: 0,
     timezone: "America/Sao_Paulo",
     totalTasksCompleted: 0,
@@ -42,6 +41,15 @@ function buildRawInputs(
     now: new Date("2026-11-28T15:00:00.000Z"),
     ...overrides,
   };
+}
+
+function buildRealHistory(startDate: string, length: number) {
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  return Array.from({ length }, (_, index) => ({
+    activityDate: new Date(start.getTime() + index * 86_400_000),
+    protected: false,
+    xpEarned: 10,
+  }));
 }
 
 function buildCatalogRecords(): CatalogAchievementRecord[] {
@@ -166,14 +174,10 @@ function createInMemorySyncStore(options: MemoryStoreOptions) {
 
 describe("Achievements Engine — Streak", () => {
   it("evaluates streak_3, streak_7, streak_14, streak_30, streak_100 and active_days_30", () => {
-    const historyRows = Array.from({ length: 30 }, (_, idx) => ({
-      activityDate: new Date(Date.UTC(2026, 9, idx + 1)),
-    }));
     const metrics = computeMetricsFromRawData(
       buildRawInputs({
-        longestStreak: 30,
         streakCount: 30,
-        streakHistoryRows: historyRows,
+        streakHistoryRows: buildRealHistory("2026-10-01", 30),
       }),
     );
 
@@ -186,6 +190,140 @@ describe("Achievements Engine — Streak", () => {
       evaluateAchievementCode("active_days_30", metrics).unlocked,
       true,
     );
+  });
+
+  it("não desbloqueia streak_* usando apenas dias protegidos", () => {
+    const metrics = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: Array.from({ length: 10 }, (_, index) => ({
+          activityDate: new Date(Date.UTC(2026, 10, index + 1)),
+          protected: true,
+          xpEarned: 0,
+        })),
+      }),
+    );
+
+    for (const code of [
+      "streak_3",
+      "streak_7",
+      "streak_14",
+      "streak_30",
+      "streak_100",
+    ]) {
+      assert.deepEqual(evaluateAchievementCode(code, metrics), {
+        unlocked: false,
+        progress: 0,
+      });
+    }
+    assert.equal(metrics.activeDays, 0);
+  });
+
+  it("conta proteção entre dias reais e descarta blocos nas extremidades", () => {
+    const trailingProtection = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: [
+          { activityDate: new Date("2026-11-01T00:00:00Z"), xpEarned: 10 },
+          { activityDate: new Date("2026-11-02T00:00:00Z"), protected: true },
+          { activityDate: new Date("2026-11-03T00:00:00Z"), protected: true },
+          { activityDate: new Date("2026-11-04T00:00:00Z"), protected: true },
+        ],
+      }),
+    );
+    assert.equal(trailingProtection.achievementLongestStreak, 1);
+    assert.equal(trailingProtection.activeDays, 1);
+    assert.equal(
+      evaluateAchievementCode("streak_7", trailingProtection).unlocked,
+      false,
+    );
+
+    const bridge = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: [
+          { activityDate: new Date("2026-11-01T00:00:00Z"), xpEarned: 10 },
+          { activityDate: new Date("2026-11-02T00:00:00Z"), protected: true },
+          { activityDate: new Date("2026-11-03T00:00:00Z"), xpEarned: 10 },
+        ],
+      }),
+    );
+    assert.equal(bridge.achievementLongestStreak, 3);
+    assert.equal(evaluateAchievementCode("streak_3", bridge).unlocked, true);
+
+    const edgeProtection = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: [
+          { activityDate: new Date("2026-11-01T00:00:00Z"), protected: true },
+          { activityDate: new Date("2026-11-02T00:00:00Z"), xpEarned: 10 },
+          { activityDate: new Date("2026-11-03T00:00:00Z"), protected: true },
+        ],
+      }),
+    );
+    assert.equal(edgeProtection.achievementLongestStreak, 1);
+  });
+
+  it("considera dia protegido com XP como atividade real", () => {
+    const metrics = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: Array.from({ length: 3 }, (_, index) => ({
+          activityDate: new Date(Date.UTC(2026, 10, index + 1)),
+          protected: true,
+          xpEarned: 10,
+        })),
+      }),
+    );
+
+    assert.equal(metrics.achievementLongestStreak, 3);
+    assert.equal(metrics.activeDays, 3);
+    assert.equal(evaluateAchievementCode("streak_3", metrics).unlocked, true);
+  });
+
+  it("active_days_30 conta somente dias com atividade real", () => {
+    const historyRows = [
+      ...buildRealHistory("2026-10-01", 29),
+      {
+        activityDate: new Date("2026-10-30T00:00:00Z"),
+        protected: true,
+        xpEarned: 0,
+      },
+    ];
+    const withoutRealXp = computeMetricsFromRawData(
+      buildRawInputs({ streakHistoryRows: historyRows }),
+    );
+    assert.equal(withoutRealXp.activeDays, 29);
+    assert.equal(
+      evaluateAchievementCode("active_days_30", withoutRealXp).unlocked,
+      false,
+    );
+
+    const withRealXp = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: historyRows.map((row, index) =>
+          index === historyRows.length - 1 ? { ...row, xpEarned: 10 } : row,
+        ),
+      }),
+    );
+    assert.equal(withRealXp.activeDays, 30);
+    assert.equal(
+      evaluateAchievementCode("active_days_30", withRealXp).unlocked,
+      true,
+    );
+  });
+
+  it("phoenix não usa sequência protegida sem atividade real", () => {
+    const metrics = computeMetricsFromRawData(
+      buildRawInputs({
+        streakHistoryRows: [
+          ...Array.from({ length: 7 }, (_, index) => ({
+            activityDate: new Date(Date.UTC(2026, 10, index + 1)),
+            protected: true,
+            xpEarned: 0,
+          })),
+          { activityDate: new Date("2026-11-10T00:00:00Z"), xpEarned: 10 },
+        ],
+      }),
+    );
+
+    assert.equal(metrics.achievementLongestStreak, 1);
+    assert.equal(evaluateAchievementCode("phoenix", metrics).unlocked, false);
   });
 
   it("unlocks phoenix only after breaking a 7+ day streak and resuming", () => {
@@ -204,7 +342,6 @@ describe("Achievements Engine — Streak", () => {
 
     const mEligible = computeMetricsFromRawData(
       buildRawInputs({
-        longestStreak: 7,
         streakCount: 1,
         streakHistoryRows: brokenAfter7,
       }),
@@ -227,7 +364,6 @@ describe("Achievements Engine — Streak", () => {
 
     const mNotEligible = computeMetricsFromRawData(
       buildRawInputs({
-        longestStreak: 7,
         streakCount: 7,
         streakHistoryRows: neverLost7,
       }),
@@ -244,7 +380,7 @@ describe("Achievements Engine — Level & XP Chaining", () => {
     const raw = buildRawInputs({
       level: 1,
       xpPoints: 75,
-      longestStreak: 14, // streak_14 dá +50 XP -> 125 XP -> nível 2!
+      streakHistoryRows: buildRealHistory("2026-11-15", 14), // streak_14 dá +50 XP -> 125 XP -> nível 2!
     });
     const mem = createInMemorySyncStore({ rawInputs: raw });
     const { unlockedAchievements: unlocked, newlyUnlockedThemes } =
@@ -271,7 +407,7 @@ describe("Achievements Engine — Level & XP Chaining", () => {
       rawInputs: buildRawInputs({
         level: 2,
         xpPoints: 175,
-        longestStreak: 14,
+        streakHistoryRows: buildRealHistory("2026-11-15", 14),
       }),
     });
     const result = await runAchievementSync(mem.store, 1);
@@ -286,7 +422,7 @@ describe("Achievements Engine — Level & XP Chaining", () => {
       rawInputs: buildRawInputs({
         level: 2,
         xpPoints: 175,
-        longestStreak: 14,
+        streakHistoryRows: buildRealHistory("2026-11-15", 14),
         unlockedThemes: ["dracula"],
       }),
     });
@@ -468,6 +604,29 @@ describe("Achievements Engine — Idempotency, Backfill Guard & Concurrency", ()
     assert.equal(mem.state.xpPoints, 10);
     assert.equal(mem.unlockedRows.size, 2);
     assert.equal(mem.getXpUpdateCount(), 1);
+  });
+
+  it("não revoga nem repaga conquista quando o histórico deixa de ser elegível", async () => {
+    const raw = buildRawInputs({
+      streakHistoryRows: buildRealHistory("2026-11-01", 7),
+    });
+    const mem = createInMemorySyncStore({ rawInputs: raw });
+
+    const first = await runAchievementSync(mem.store, 1);
+    const unlockedBefore = new Set(mem.unlockedRows.keys());
+    const xpBefore = mem.state.xpPoints;
+    assert.ok(first.unlockedAchievements.length >= 2);
+
+    raw.streakHistoryRows = Array.from({ length: 7 }, (_, index) => ({
+      activityDate: new Date(Date.UTC(2026, 10, index + 1)),
+      protected: true,
+      xpEarned: 0,
+    }));
+    const second = await runAchievementSync(mem.store, 1);
+
+    assert.deepEqual(second.unlockedAchievements, []);
+    assert.deepEqual(new Set(mem.unlockedRows.keys()), unlockedBefore);
+    assert.equal(mem.state.xpPoints, xpBefore);
   });
 
   it("backfill mode (grantXp: false) and pre-backfill flag (achievementsXpEnabled: false) never grant XP", async () => {

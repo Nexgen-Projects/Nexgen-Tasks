@@ -427,7 +427,6 @@ describe("regras de negócio — tarefas, semanais, multiplicador e level-up", (
       userId: 1,
       level: 1,
       xpPoints: 0,
-      longestStreak: 0,
       streakCount: 0,
       timezone: "America/Sao_Paulo",
       totalTasksCompleted: 0,

@@ -8,6 +8,11 @@ import {
   getNewlyUnlockedThemes,
   type ThemeCatalogEntry,
 } from "./themes.ts";
+import {
+  computeAchievementStreakRuns,
+  countRealStreakDays,
+  type StreakHistoryDay,
+} from "./streak-utils.ts";
 
 const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 const MS_PER_DAY = 86_400_000;
@@ -120,7 +125,6 @@ export type RawUserAchievementInputs = {
   userId: number;
   level: number;
   xpPoints: number;
-  longestStreak: number;
   streakCount: number;
   timezone: string | null | undefined;
   totalTasksCompleted: number;
@@ -150,6 +154,8 @@ export type RawUserAchievementInputs = {
   }>;
   streakHistoryRows: Array<{
     activityDate: Date;
+    protected?: boolean;
+    xpEarned?: number;
   }>;
   now?: Date;
 };
@@ -158,7 +164,7 @@ export type UserAchievementMetrics = {
   userId: number;
   level: number;
   xpPoints: number;
-  longestStreak: number;
+  achievementLongestStreak: number;
   streakCount: number;
   activeDays: number;
   totalTasksCompleted: number;
@@ -195,34 +201,22 @@ export function computeMetricsFromRawData(
   const tz = resolveTimezone(input.timezone);
   const todayKey = getDateKeyInTimezone(input.now ?? new Date(), tz);
 
-  // Datas únicas ordenadas em streak_history para detectar queda após 7+ dias
-  const uniqueHistoryKeys: string[] = [];
-  for (const row of input.streakHistoryRows) {
-    const key = dateOnlyKey(row.activityDate);
-    if (uniqueHistoryKeys.at(-1) !== key) {
-      uniqueHistoryKeys.push(key);
-    }
-  }
+  const streakHistoryDays: StreakHistoryDay[] = input.streakHistoryRows.map(
+    (row) => ({
+      date: dateOnlyKey(row.activityDate),
+      protected: row.protected ?? false,
+      xpEarned: row.xpEarned ?? 0,
+    }),
+  );
+  const achievementStreaks = computeAchievementStreakRuns(streakHistoryDays);
+  const activeDays = countRealStreakDays(streakHistoryDays);
 
-  const runs: number[] = [];
-  let currentRun = 0;
-  for (let i = 0; i < uniqueHistoryKeys.length; i += 1) {
-    if (i === 0) {
-      currentRun = 1;
-    } else if (
-      calendarDaysDiff(uniqueHistoryKeys[i - 1], uniqueHistoryKeys[i]) === 1
-    ) {
-      currentRun += 1;
-    } else {
-      runs.push(currentRun);
-      currentRun = 1;
-    }
-  }
-  if (currentRun > 0) runs.push(currentRun);
-
-  // Teve um streak encerrado de >= 7 dias antes de uma quebra e retomou depois
+  // Teve um streak elegível encerrado de >= 7 dias antes de uma quebra e retomou depois
   const phoenixEligible =
-    runs.length >= 2 && runs.slice(0, -1).some((runLen) => runLen >= 7);
+    achievementStreaks.eligibleRuns.length >= 2 &&
+    achievementStreaks.eligibleRuns
+      .slice(0, -1)
+      .some((runLength) => runLength >= 7);
 
   // Conclusões agrupadas por dia no fuso do usuário + flags baseadas em data_conclusao
   const tasksByDay = new Map<string, number>();
@@ -300,9 +294,9 @@ export function computeMetricsFromRawData(
     userId: input.userId,
     level: input.level,
     xpPoints: input.xpPoints,
-    longestStreak: input.longestStreak,
+    achievementLongestStreak: achievementStreaks.longestEligibleStreak,
     streakCount: input.streakCount,
-    activeDays: uniqueHistoryKeys.length,
+    activeDays,
     totalTasksCompleted: Math.max(
       input.totalTasksCompleted,
       input.completedTasksTotal,
@@ -354,15 +348,30 @@ export function evaluateAchievementCode(
 
     // Constância
     case "streak_3":
-      return { unlocked: m.longestStreak >= 3, progress: m.longestStreak };
+      return {
+        unlocked: m.achievementLongestStreak >= 3,
+        progress: m.achievementLongestStreak,
+      };
     case "streak_7":
-      return { unlocked: m.longestStreak >= 7, progress: m.longestStreak };
+      return {
+        unlocked: m.achievementLongestStreak >= 7,
+        progress: m.achievementLongestStreak,
+      };
     case "streak_14":
-      return { unlocked: m.longestStreak >= 14, progress: m.longestStreak };
+      return {
+        unlocked: m.achievementLongestStreak >= 14,
+        progress: m.achievementLongestStreak,
+      };
     case "streak_30":
-      return { unlocked: m.longestStreak >= 30, progress: m.longestStreak };
+      return {
+        unlocked: m.achievementLongestStreak >= 30,
+        progress: m.achievementLongestStreak,
+      };
     case "streak_100":
-      return { unlocked: m.longestStreak >= 100, progress: m.longestStreak };
+      return {
+        unlocked: m.achievementLongestStreak >= 100,
+        progress: m.achievementLongestStreak,
+      };
     case "phoenix":
       return { unlocked: m.phoenixEligible, progress: m.phoenixEligible ? 1 : 0 };
     case "active_days_30":

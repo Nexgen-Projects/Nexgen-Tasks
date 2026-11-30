@@ -31,7 +31,6 @@ async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
   const usuario = await prisma.usuario.findUnique({
     where: { id_usuario: userId },
     select: {
-      longestStreak: true,
       streakCount: true,
       level: true,
       xpPoints: true,
@@ -104,7 +103,7 @@ async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
     }),
     prisma.streakHistory.findMany({
       where: { userId },
-      select: { activityDate: true },
+      select: { activityDate: true, protected: true, xpEarned: true },
       orderBy: { activityDate: "asc" },
     }),
   ]);
@@ -113,7 +112,6 @@ async function loadMetricsForBackfill(prisma: PrismaClient, userId: number) {
     userId,
     level: usuario.level,
     xpPoints: usuario.xpPoints,
-    longestStreak: usuario.longestStreak,
     streakCount: usuario.streakCount,
     timezone: usuario.timezone,
     totalTasksCompleted: usuario.totalTasksCompleted,

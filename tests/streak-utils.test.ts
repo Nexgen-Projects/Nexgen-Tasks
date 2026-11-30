@@ -18,17 +18,29 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  computeAchievementStreakRuns,
   computeCurrentRunFromEnd,
   computeLongestStreak,
   computeStreakRuns,
   computeTaskCompletionStreakUpdate,
+  countRealStreakDays,
   differenceInCalendarDaysUtc,
   getDateKeyInTimezone,
+  isRealStreakDay,
   runStreakProtection,
+  type StreakHistoryDay,
   type StreakProtectionCandidate,
   type StreakProtectionStore,
 } from "../src/lib/streak-utils.ts";
 import { computeBestStreakInDates } from "../src/lib/heatmap.ts";
+
+function makeStreakDay(
+  date: string,
+  protectedDay = false,
+  xpEarned = 0,
+): StreakHistoryDay {
+  return { date, protected: protectedDay, xpEarned };
+}
 
 // ---------------------------------------------------------------------------
 // 1. computeLongestStreak & computeCurrentRunFromEnd
@@ -141,6 +153,118 @@ describe("computeCurrentRunFromEnd & computeStreakRuns", () => {
         "2026-08-06",
       ]),
       4,
+    );
+  });
+});
+
+describe("computeAchievementStreakRuns — proteção elegível", () => {
+  it("conta dia protegido apenas como ponte entre dias reais", () => {
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", false, 10),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", false, 10),
+      ]).longestEligibleStreak,
+      3,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", true),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", true),
+      ]).longestEligibleStreak,
+      0,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", true),
+        makeStreakDay("2026-11-02", false, 10),
+        makeStreakDay("2026-11-03", true),
+      ]).longestEligibleStreak,
+      1,
+    );
+
+    assert.equal(
+      computeAchievementStreakRuns([
+        makeStreakDay("2026-11-01", false, 10),
+        makeStreakDay("2026-11-02", true),
+        makeStreakDay("2026-11-03", true),
+        makeStreakDay("2026-11-04", false, 10),
+      ]).longestEligibleStreak,
+      4,
+    );
+  });
+
+  it("descarta proteção nas extremidades sem alterar o recorde exibido", () => {
+    const days = [
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", true),
+      makeStreakDay("2026-11-04", true),
+    ];
+
+    assert.equal(computeLongestStreak(days.map((day) => day.date)), 4);
+    assert.equal(
+      computeAchievementStreakRuns(days).longestEligibleStreak,
+      1,
+    );
+
+    const leadingProtection = [
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", false, 10),
+    ];
+    assert.equal(
+      computeAchievementStreakRuns(leadingProtection).longestEligibleStreak,
+      1,
+    );
+  });
+
+  it("trata dia protegido com XP como real e consolida datas duplicadas", () => {
+    const protectedWithXp = makeStreakDay("2026-11-01", true, 10);
+    assert.equal(isRealStreakDay(protectedWithXp), true);
+
+    const duplicateDates = [
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+      makeStreakDay("2026-11-03", false, 10),
+    ];
+    assert.equal(countRealStreakDays(duplicateDates), 2);
+    assert.equal(
+      computeAchievementStreakRuns(duplicateDates).longestEligibleStreak,
+      3,
+    );
+  });
+
+  it("quebra a sequência elegível quando há lacuna de calendário", () => {
+    const result = computeAchievementStreakRuns([
+      makeStreakDay("2026-10-31", false, 10),
+      makeStreakDay("2026-11-01", true),
+      makeStreakDay("2026-11-02", false, 10),
+      makeStreakDay("2026-11-04", false, 10),
+    ]);
+
+    assert.equal(result.longestEligibleStreak, 3);
+    assert.deepEqual(result.eligibleRuns, [3, 1]);
+  });
+
+  it("real-prot hoje = 1 e tarefa real no dia seguinte forma sequência 3", () => {
+    const history = [
+      makeStreakDay("2026-11-01", false, 10),
+      makeStreakDay("2026-11-02", true),
+    ];
+    assert.equal(
+      computeAchievementStreakRuns(history).longestEligibleStreak,
+      1,
+    );
+
+    history.push(makeStreakDay("2026-11-03", false, 10));
+    assert.equal(
+      computeAchievementStreakRuns(history).longestEligibleStreak,
+      3,
     );
   });
 });
