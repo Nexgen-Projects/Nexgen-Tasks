@@ -174,30 +174,82 @@ describe("fuso horário e data em pt-BR", () => {
 
 describe("API do histórico", () => {
   const route = readSource("src/app/api/coins/transactions/route.ts");
+  const query = readSource("src/lib/coin-history-query.ts");
 
   it("isola por id_usuario da sessão e nunca aceita userId da query", () => {
     assert.match(route, /getUsuarioId\(\)/);
-    assert.match(route, /userId,/);
+    assert.match(query, /userId,/);
     assert.doesNotMatch(route, /searchParams\.get\("userId"\)/);
     assert.match(route, /status: 401/);
   });
 
   it("usa paginação keyset composta com desempate por id", () => {
-    assert.match(route, /orderBy: \[\{ createdAt: "desc" \}, \{ id: "desc" \}\]/);
-    assert.match(route, /createdAt: \{ lt: cursorDate \}/);
-    assert.match(route, /createdAt: cursorDate, id: \{ lt: cursor\.id \}/);
-    assert.match(route, /take: limit \+ 1/);
+    assert.match(
+      query,
+      /orderBy: \[\{ createdAt: "desc" \}, \{ id: "desc" \}\]/,
+    );
+    assert.match(query, /createdAt: \{ lt: cursorDate \}/);
+    assert.match(query, /createdAt: cursorDate, id: \{ lt: cursor\.id \}/);
+    assert.match(query, /take: limit \+ 1/);
   });
 
   it("responde 400 para cursor inválido e oculta amount zero", () => {
     assert.match(route, /decodeCoinCursor\(cursorParam\)/);
     assert.match(route, /Cursor de paginação inválido/);
     assert.match(route, /status: 400/);
-    assert.match(route, /not: 0/);
+    assert.match(query, /not: 0/);
   });
 
   it("não expõe idempotência nem referência interna", () => {
-    assert.doesNotMatch(route, /idempotencyKey: true/);
-    assert.doesNotMatch(route, /referenceId: true/);
+    assert.doesNotMatch(query, /idempotencyKey: true/);
+    assert.doesNotMatch(query, /referenceId: true/);
+  });
+});
+
+describe("interface do histórico", () => {
+  it("busca o fuso no servidor e oferece retorno para a Loja", () => {
+    const page = readSource("src/app/loja/historico/page.tsx");
+
+    assert.match(page, /getServerSession\(authOptions\)/);
+    assert.match(page, /redirect\("\/login"\)/);
+    assert.match(page, /resolveCoinHistoryTimezone\(usuario\.timezone\)/);
+    assert.match(page, /fetchCoinHistoryPage\(usuario\.id_usuario/);
+    assert.match(page, /<CoinHistory/);
+    assert.match(page, /initialItems=\{initialPage\.items\}/);
+    assert.match(page, /initialNextCursor=\{initialPage\.nextCursor\}/);
+    assert.match(page, /Voltar para a Loja/);
+  });
+
+  it("liga o saldo da Sidebar e do Perfil ao extrato com toque confortável", () => {
+    const progress = readSource("src/components/GamificationProgress.tsx");
+
+    assert.match(progress, /href="\/loja\/historico"/);
+    assert.match(progress, /min-h-\[32px\]/);
+    assert.match(progress, /Ver histórico de moedas/);
+    assert.match(progress, /focus-visible:ring-2/);
+  });
+
+  it("adiciona o atalho Ver extrato na Loja e o título no MobileHeader", () => {
+    const shop = readSource("src/app/loja/page.tsx");
+    const header = readSource("src/components/MobileHeader.tsx");
+
+    assert.match(shop, /href="\/loja\/historico"/);
+    assert.match(shop, /Ver extrato/);
+    assert.match(header, /"\/loja\/historico"/);
+    assert.match(header, /Histórico de moedas/);
+  });
+
+  it("mantém filtros, carregar mais, saldo após e números tabulares", () => {
+    const client = readSource(
+      "src/app/loja/historico/_components/CoinHistory.tsx",
+    );
+
+    assert.match(client, /aria-pressed=\{active\}/);
+    assert.match(client, /Carregar mais/);
+    assert.match(client, /Saldo após:/);
+    assert.match(client, /tabular-nums/);
+    assert.match(client, /COIN_HISTORY_PAGE_SIZE/);
+    assert.match(client, /\/api\/coins\/transactions/);
+    assert.doesNotMatch(client, /overflow-x/);
   });
 });

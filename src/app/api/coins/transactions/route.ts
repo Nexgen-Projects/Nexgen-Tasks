@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import {
   clampCoinHistoryLimit,
   decodeCoinCursor,
-  getNextCoinCursor,
   parseCoinHistoryFilter,
 } from "@/lib/coin-history";
-import { prisma } from "@/lib/prisma";
+import { fetchCoinHistoryPage } from "@/lib/coin-history-query";
 import { getUsuarioId } from "@/lib/usuario";
 
 export const dynamic = "force-dynamic";
@@ -30,56 +29,14 @@ export async function GET(request: Request) {
     );
   }
 
-  // `amount = 0` são marcadores internos do Modo Admin (`admin_test`);
-  // nunca entram no extrato. Ganhos e gastos usam o sinal do lançamento.
-  const amountFilter =
-    filter === "income"
-      ? { gt: 0 }
-      : filter === "expense"
-        ? { lt: 0 }
-        : { not: 0 };
-
-  const cursorDate = cursor ? new Date(cursor.createdAt) : null;
-
   try {
-    const rows = await prisma.coinTransaction.findMany({
-      where: {
-        userId,
-        amount: amountFilter,
-        ...(cursor && cursorDate
-          ? {
-              OR: [
-                { createdAt: { lt: cursorDate } },
-                { createdAt: cursorDate, id: { lt: cursor.id } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-      select: {
-        id: true,
-        type: true,
-        amount: true,
-        balanceAfter: true,
-        description: true,
-        createdAt: true,
-      },
+    const page = await fetchCoinHistoryPage(userId, {
+      filter,
+      limit,
+      cursor,
     });
 
-    const page = rows.slice(0, limit);
-
-    return NextResponse.json({
-      items: page.map((row) => ({
-        id: row.id,
-        type: row.type,
-        amount: row.amount,
-        balanceAfter: row.balanceAfter,
-        description: row.description,
-        createdAt: row.createdAt.toISOString(),
-      })),
-      nextCursor: rows.length > limit ? getNextCoinCursor(rows, limit) : null,
-    });
+    return NextResponse.json(page);
   } catch {
     return NextResponse.json(
       { error: "Não foi possível carregar o histórico de moedas" },

@@ -5,6 +5,7 @@ import {
   BrainCircuit,
   Coins,
   Eye,
+  History,
   Lock,
   MoonStar,
   Shield,
@@ -15,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
@@ -432,11 +434,18 @@ export default function LojaPage() {
                 Compre itens e upgrades com moedas
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) bg-(--bgcard) px-4 py-1.5 text-sm font-semibold text-(--text) shadow-sm">
                 <Coins className="h-4 w-4 text-amber-500" aria-hidden />
                 <span>Saldo: {state.coins} moedas</span>
               </div>
+              <Link
+                href="/loja/historico"
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-full border border-(--subbackground) bg-(--bgcard) px-4 py-1.5 text-sm font-semibold text-(--text) shadow-sm transition hover:border-(--primary)/40 hover:text-(--primary)"
+              >
+                <History className="h-4 w-4" aria-hidden />
+                Ver extrato
+              </Link>
               {state.isAdmin && (
                 <div className="rounded-full bg-gradient-to-r from-purple-600 to-pink-500/90 px-3 py-1 text-xs font-semibold text-white">
                   [ TESTES INTERNOS ]

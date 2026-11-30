@@ -33,6 +33,15 @@ export interface CoinHistoryCursor {
   readonly id: string;
 }
 
+export interface CoinHistoryEntry {
+  readonly id: string;
+  readonly type: string;
+  readonly amount: number;
+  readonly balanceAfter: number;
+  readonly description: string | null;
+  readonly createdAt: string;
+}
+
 export interface CoinHistoryDisplay {
   readonly title: string;
   readonly subtitle: string | null;
