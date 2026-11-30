@@ -1,24 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { isAdminModeCookieEnabled } from "@/lib/admin-mode";
+
+const ADMIN_MODE_CHANGE_EVENT = "admin-mode-change";
+
+function subscribeToAdminMode(onChange: () => void) {
+  window.addEventListener(ADMIN_MODE_CHANGE_EVENT, onChange);
+  return () => window.removeEventListener(ADMIN_MODE_CHANGE_EVENT, onChange);
+}
+
+function getAdminModeSnapshot() {
+  return isAdminModeCookieEnabled(document.cookie);
+}
+
+function getAdminModeServerSnapshot() {
+  return false;
+}
 
 export default function AdminModeToggle() {
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    const cookie = document.cookie
-      .split(";")
-      .map((c) => c.trim())
-      .find((c) => c.startsWith("admin_mode_enabled="));
-    setEnabled(cookie?.split("=")[1] === "true");
-  }, []);
+  const enabled = useSyncExternalStore(
+    subscribeToAdminMode,
+    getAdminModeSnapshot,
+    getAdminModeServerSnapshot,
+  );
 
   function updateCookie(value: boolean) {
     const expires = new Date(
       Date.now() + 1000 * 60 * 60 * 24 * 30,
     ).toUTCString();
     document.cookie = `admin_mode_enabled=${value}; Path=/; SameSite=Lax; Expires=${expires}`;
-    setEnabled(value);
+    window.dispatchEvent(new Event(ADMIN_MODE_CHANGE_EVENT));
   }
 
   return (

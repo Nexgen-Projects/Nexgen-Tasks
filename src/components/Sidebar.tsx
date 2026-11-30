@@ -1,14 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   X,
   User,
   Settings,
-  LogOut,
   HelpCircle,
   Info,
   LayoutDashboard,
@@ -19,7 +18,6 @@ import {
   ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
-import ThemeSwitch from "./ThemeSwitch";
 import NexgenLogo from "./NexgenLogo";
 import GamificationProgress from "./GamificationProgress";
 import { useEffect, useState } from "react";

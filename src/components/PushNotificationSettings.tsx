@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import {
   Bell,
   BellRing,
@@ -40,6 +45,26 @@ function isPushSupported() {
     "PushManager" in window &&
     "Notification" in window
   );
+}
+
+function subscribeToBrowserState() {
+  return () => undefined;
+}
+
+function getPushSupportSnapshot() {
+  return isPushSupported();
+}
+
+function getPushSupportServerSnapshot() {
+  return false;
+}
+
+function getNotificationPermissionSnapshot(): NotificationPermission {
+  return isPushSupported() ? Notification.permission : "default";
+}
+
+function getNotificationPermissionServerSnapshot(): NotificationPermission {
+  return "default";
 }
 
 function NotificationToggle({
@@ -98,9 +123,19 @@ function NotificationToggle({
 export default function PushNotificationSettings({
   initialSettings,
 }: PushNotificationSettingsProps) {
-  const [supported, setSupported] = useState(false);
-  const [permission, setPermission] =
-    useState<NotificationPermission>("default");
+  const supported = useSyncExternalStore(
+    subscribeToBrowserState,
+    getPushSupportSnapshot,
+    getPushSupportServerSnapshot,
+  );
+  const browserPermission = useSyncExternalStore(
+    subscribeToBrowserState,
+    getNotificationPermissionSnapshot,
+    getNotificationPermissionServerSnapshot,
+  );
+  const [requestedPermission, setRequestedPermission] =
+    useState<NotificationPermission | null>(null);
+  const permission = requestedPermission ?? browserPermission;
   const [subscribed, setSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState(initialSettings);
@@ -111,21 +146,30 @@ export default function PushNotificationSettings({
     document.cookie.includes("admin_mode_enabled=true");
 
   useEffect(() => {
-    const hasSupport = isPushSupported();
-    setSupported(hasSupport);
-
-    if (!hasSupport) {
+    if (!supported) {
       return;
     }
 
-    setPermission(Notification.permission);
+    let cancelled = false;
 
     void navigator.serviceWorker
       .getRegistration("/sw.js")
       .then((registration) => registration?.pushManager.getSubscription())
-      .then((subscription) => setSubscribed(Boolean(subscription)))
-      .catch(() => setSubscribed(false));
-  }, []);
+      .then((subscription) => {
+        if (!cancelled) {
+          setSubscribed(Boolean(subscription));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSubscribed(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supported]);
 
   async function enableNotifications() {
     if (!supported) {
@@ -144,7 +188,7 @@ export default function PushNotificationSettings({
 
     try {
       const permissionResult = await Notification.requestPermission();
-      setPermission(permissionResult);
+      setRequestedPermission(permissionResult);
 
       if (permissionResult !== "granted") {
         toast.error("Permissao de notificacao nao concedida.");
