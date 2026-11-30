@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast, ToastContainer } from "react-toastify";
-import { CalendarDays, Menu, Plus, User } from "lucide-react";
+import { CalendarDays, Plus } from "lucide-react";
 import "react-toastify/dist/ReactToastify.css";
 
 import ConfirmModal from "@/components/ConfirmModal";
-import NexgenLogo from "@/components/NexgenLogo";
-import Sidebar from "@/components/Sidebar";
+import MobileNavigation from "@/components/MobileNavigation";
 import WeeklyTaskModal from "@/components/WeeklyTaskModal";
 import {
   DAY_END_HOUR,
@@ -35,12 +34,11 @@ function getHours() {
 }
 
 export default function AgendaPage() {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
   const [tasks, setTasks] = useState<WeeklyTaskItem[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
-  const [showSidebar, setShowSidebar] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingTask, setEditingTask] = useState<WeeklyTaskItem | null>(null);
   const [initialDayOfWeek, setInitialDayOfWeek] = useState(1);
@@ -260,45 +258,7 @@ export default function AgendaPage() {
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(75,185,255,0.22),_transparent_32%),linear-gradient(180deg,var(--background),var(--background-2))]">
       <ToastContainer position="bottom-left" autoClose={3000} theme="colored" />
 
-      <header className="sticky top-0 z-20 border-b border-[var(--subbackground)]/60 bg-[var(--background)]/88 backdrop-blur-lg lg:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <NexgenLogo className="h-8 w-8" />
-            <div>
-              <h1 className="truncate text-lg font-bold text-[var(--text)]">
-                Agenda Semanal
-              </h1>
-              <p className="text-xs text-[var(--subText)]">
-                Blocos fixos da sua rotina
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 text-sm text-[var(--subText)] sm:flex">
-              {session?.user?.image ? (
-                <img
-                  src={session.user.image}
-                  alt=""
-                  className="h-7 w-7 rounded-full object-cover"
-                />
-              ) : (
-                <User className="h-5 w-5" />
-              )}
-              <span>
-                {session?.user?.name || session?.user?.email?.split("@")[0]}
-              </span>
-            </div>
-            <button
-              onClick={() => setShowSidebar(true)}
-              className="rounded-full p-2 transition hover:bg-[var(--subbackground)]"
-            >
-              <Menu className="h-6 w-6 text-[var(--text)]" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <Sidebar isOpen={showSidebar} onClose={() => setShowSidebar(false)} />
+      <MobileNavigation />
 
       <main className="mx-auto max-w-[1600px] px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
         <section className="rounded-[32px] border border-white/30 bg-[var(--bgcard)]/82 p-4 shadow-[0_22px_70px_rgba(15,39,64,0.12)] backdrop-blur-xl lg:p-6">

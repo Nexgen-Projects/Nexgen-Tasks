@@ -9,6 +9,7 @@ import {
 } from "@/lib/achievements";
 import { getTimezoneYearAndTodayKey } from "@/lib/heatmap";
 import { prisma } from "@/lib/prisma";
+import MobileNavigation from "@/components/MobileNavigation";
 import { ConquistasTabs } from "./_components/ConquistasTabs";
 
 export const dynamic = "force-dynamic";
@@ -59,69 +60,72 @@ export default async function ConquistasPage({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--text)]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 mb-6 gradient-text font-bold hover:underline"
-        >
-          <ArrowLeft className="w-5 h-5" /> Voltar
-        </Link>
+    <>
+      <MobileNavigation mobileOnly />
+      <div className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--text)]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 mb-6 gradient-text font-bold hover:underline"
+          >
+            <ArrowLeft className="w-5 h-5" /> Voltar
+          </Link>
 
-        <header className="rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] p-6 shadow-sm sm:p-8">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[var(--subbackground)] px-3 py-1 text-sm font-semibold text-[var(--primary)]">
-                <Trophy className="h-4 w-4" />
-                Conquistas e consistência
-                {catalogData.unseenCount > 0 && (
-                  <span className="ml-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
-                    {catalogData.unseenCount} nova
-                    {catalogData.unseenCount > 1 ? "s" : ""}!
-                  </span>
-                )}
+          <header className="rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-3">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[var(--subbackground)] px-3 py-1 text-sm font-semibold text-[var(--primary)]">
+                  <Trophy className="h-4 w-4" />
+                  Conquistas e consistência
+                  {catalogData.unseenCount > 0 && (
+                    <span className="ml-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
+                      {catalogData.unseenCount} nova
+                      {catalogData.unseenCount > 1 ? "s" : ""}!
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h1 className="text-3xl font-black sm:text-4xl">
+                    Seu progresso no Nexgen
+                  </h1>
+                  <p className="mt-2 max-w-2xl text-sm text-[var(--subText)] sm:text-base">
+                    Desbloqueie conquistas completando tarefas e mantendo sua
+                    consistência. Cada conquista nova rende XP bônus.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-3xl font-black sm:text-4xl">
-                  Seu progresso no Nexgen
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm text-[var(--subText)] sm:text-base">
-                  Desbloqueie conquistas completando tarefas e mantendo sua
-                  consistência. Cada conquista nova rende XP bônus.
-                </p>
+
+              <div className="rounded-2xl bg-[var(--subbackground)] px-4 py-3 text-sm font-semibold">
+                <p className="text-[var(--subText)]">Nível atual</p>
+                <p className="text-xl text-[var(--text)]">Nv. {usuario.level}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[var(--subbackground)] px-4 py-3 text-sm font-semibold">
-              <p className="text-[var(--subText)]">Nível atual</p>
-              <p className="text-xl text-[var(--text)]">Nv. {usuario.level}</p>
+            <div className="mt-6 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] p-4">
+              <div className="flex items-center justify-between text-sm font-semibold">
+                <span>XP no nível atual</span>
+                <span>{xpInCurrentLevel} / 100 XP</span>
+              </div>
+              <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--subbackground)]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] transition-all"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
             </div>
-          </div>
+          </header>
 
-          <div className="mt-6 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] p-4">
-            <div className="flex items-center justify-between text-sm font-semibold">
-              <span>XP no nível atual</span>
-              <span>{xpInCurrentLevel} / 100 XP</span>
-            </div>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--subbackground)]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] transition-all"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-        </header>
-
-        <ConquistasTabs
-          initialTab={activeTab}
-          achievements={catalogData.achievements}
-          totalXpEarned={catalogData.totalXpEarned}
-          streakCount={usuario.streakCount}
-          longestStreak={usuario.longestStreak}
-          initialYear={initialYear}
-          initialTodayKey={initialTodayKey}
-        />
+          <ConquistasTabs
+            initialTab={activeTab}
+            achievements={catalogData.achievements}
+            totalXpEarned={catalogData.totalXpEarned}
+            streakCount={usuario.streakCount}
+            longestStreak={usuario.longestStreak}
+            initialYear={initialYear}
+            initialTodayKey={initialTodayKey}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

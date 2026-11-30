@@ -140,3 +140,70 @@ describe("mutações de tarefas sem roundtrip extra", () => {
     assert.match(page, /if \(!deletingCompleted\) setShowDeleteConfirm\(false\)/);
   });
 });
+
+describe("navegação mobile e layout iOS", () => {
+  it("centraliza títulos e subtítulos corretos por rota", () => {
+    const header = readSource("src/components/MobileHeader.tsx");
+
+    assert.match(header, /usePathname\(\)/);
+    assert.match(header, /title: "Minhas Tarefas"/);
+    assert.match(header, /title: "Meu Backlog"/);
+    assert.match(header, /title: "Conquistas"/);
+    assert.match(header, /title: "Loja"/);
+    assert.match(header, /title: "Meu Perfil"/);
+    assert.match(header, /title: "Configurações"/);
+    assert.match(header, /subtitle: "Itens e upgrades com moedas"/);
+    assert.match(header, /safe-area-inset-top/);
+  });
+
+  it("usa a navegação central nas páginas com sidebar existente", () => {
+    for (const route of ["agenda", "backlog", "loja", "profile"]) {
+      const page = readSource(`src/app/${route}/page.tsx`);
+      assert.match(page, /<MobileNavigation \/>/);
+      assert.doesNotMatch(page, /Agenda Semanal\s*<\/h1>/);
+      assert.doesNotMatch(page, /setShowSidebar/);
+    }
+  });
+
+  it("adiciona menu mobile sem introduzir sidebar desktop nas páginas simples", () => {
+    for (const route of ["conquistas", "settings"]) {
+      const page = readSource(`src/app/${route}/page.tsx`);
+      assert.match(page, /<MobileNavigation mobileOnly \/>/);
+    }
+
+    const navigation = readSource("src/components/MobileNavigation.tsx");
+    assert.match(navigation, /<MobileHeader onOpenSidebar=/);
+    assert.match(navigation, /mobileOnly=\{mobileOnly\}/);
+  });
+
+  it("permite ocultar somente a sidebar desktop sem afetar o drawer mobile", () => {
+    const sidebar = readSource("src/components/Sidebar.tsx");
+
+    assert.match(sidebar, /mobileOnly\?: boolean/);
+    assert.match(sidebar, /mobileOnly = false/);
+    assert.match(sidebar, /\{!mobileOnly && \(/);
+    assert.match(sidebar, /<AnimatePresence>/);
+    assert.match(sidebar, /lg:hidden/);
+  });
+
+  it("mantém avatar e e-mail longos dentro do card de perfil", () => {
+    const profile = readSource("src/app/profile/page.tsx");
+
+    assert.match(profile, /w-16 h-16 shrink-0 rounded-full/);
+    assert.match(profile, /min-w-0 flex-1/);
+    assert.match(profile, /<Mail className="h-4 w-4 shrink-0"/);
+    assert.match(profile, /<span className="truncate">\{session\?\.user\?\.email\}<\/span>/);
+  });
+
+  it("rola o preview da Loja dentro da viewport segura do iOS", () => {
+    const shop = readSource("src/app/loja/page.tsx");
+
+    assert.match(shop, /h-screen/);
+    assert.match(shop, /height: "100dvh"/);
+    assert.match(shop, /safe-area-inset-top/);
+    assert.match(shop, /safe-area-inset-bottom/);
+    assert.match(shop, /max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain/);
+    assert.match(shop, /role="dialog"/);
+    assert.match(shop, /aria-modal="true"/);
+  });
+});

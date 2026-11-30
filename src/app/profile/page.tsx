@@ -7,7 +7,6 @@ import {
   Lock,
   Trash2,
   Mail,
-  Menu,
   ShieldCheck,
   Trophy,
   User,
@@ -18,8 +17,7 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ConfirmModal from "@/components/ConfirmModal";
 import GamificationProgress from "@/components/GamificationProgress";
-import NexgenLogo from "@/components/NexgenLogo";
-import Sidebar from "@/components/Sidebar";
+import MobileNavigation from "@/components/MobileNavigation";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -31,7 +29,6 @@ export default function ProfilePage() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [showSidebar, setShowSidebar] = useState(false);
   const [isAdminRole, setIsAdminRole] = useState(false);
 
   useEffect(() => {
@@ -111,45 +108,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[var(--background)]">
       <ToastContainer position="bottom-left" autoClose={3000} theme="colored" />
 
-      <header className="sticky top-0 z-20 border-b border-[var(--subbackground)]/60 bg-[var(--background)]/88 backdrop-blur-lg lg:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <NexgenLogo className="h-8 w-8" />
-            <div>
-              <h1 className="truncate text-lg font-bold text-[var(--text)]">
-                Agenda Semanal
-              </h1>
-              <p className="text-xs text-[var(--subText)]">
-                Blocos fixos da sua rotina
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 text-sm text-[var(--subText)] sm:flex">
-              {session?.user?.image ? (
-                <img
-                  src={session.user.image}
-                  alt=""
-                  className="h-7 w-7 rounded-full object-cover"
-                />
-              ) : (
-                <User className="h-5 w-5" />
-              )}
-              <span>
-                {session?.user?.name || session?.user?.email?.split("@")[0]}
-              </span>
-            </div>
-            <button
-              onClick={() => setShowSidebar(true)}
-              className="rounded-full p-2 transition hover:bg-[var(--subbackground)]"
-            >
-              <Menu className="h-6 w-6 text-[var(--text)]" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <Sidebar isOpen={showSidebar} onClose={() => setShowSidebar(false)} />
+      <MobileNavigation />
 
       <main className="flex flex-col gap-6 mx-auto max-w-[1600px] px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
         <h1 className="text-3xl font-bold gradient-text mb-8">Meu Perfil</h1>
@@ -157,7 +116,7 @@ export default function ProfilePage() {
         {/* User info card */}
         <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] flex items-center justify-center text-white overflow-hidden">
+            <div className="w-16 h-16 shrink-0 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] flex items-center justify-center text-white overflow-hidden">
               {session?.user?.image ? (
                 <img
                   src={session.user.image}
@@ -168,8 +127,8 @@ export default function ProfilePage() {
                 <User className="w-8 h-8" />
               )}
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-[var(--text)]">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-xl font-bold text-[var(--text)]">
                 {session?.user?.name || "Usuário"}
               </h2>
               {isAdminRole && (
@@ -179,12 +138,12 @@ export default function ProfilePage() {
                   </span>
                 </div>
               )}
-              <p className="flex items-center gap-1.5 text-sm text-[var(--subText)]">
-                <Mail className="w-4 h-4" />
-                {session?.user?.email}
+              <p className="flex min-w-0 items-center gap-1.5 text-sm text-[var(--subText)]">
+                <Mail className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="truncate">{session?.user?.email}</span>
               </p>
               <p className="flex items-center gap-1.5 text-xs text-[var(--subText)] mt-1">
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {session?.user?.image ? "Conta Google" : "Email e Senha"}
               </p>
             </div>

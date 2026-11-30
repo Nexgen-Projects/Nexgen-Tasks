@@ -25,6 +25,7 @@ import { useEffect, useState } from "react";
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  mobileOnly?: boolean;
 }
 
 interface NavItem {
@@ -284,20 +285,26 @@ function SidebarContent({
   );
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+  mobileOnly = false,
+}: SidebarProps) {
   const { data: session } = useSession();
   const pathname = usePathname();
 
   return (
     <>
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[290px] lg:border-r lg:border-[var(--subbackground)] lg:bg-[var(--bgcard)] lg:shadow-xl">
-        <SidebarContent
-          mobile={false}
-          onClose={onClose}
-          pathname={pathname}
-          user={session?.user}
-        />
-      </aside>
+      {!mobileOnly && (
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[290px] lg:border-r lg:border-[var(--subbackground)] lg:bg-[var(--bgcard)] lg:shadow-xl">
+          <SidebarContent
+            mobile={false}
+            onClose={onClose}
+            pathname={pathname}
+            user={session?.user}
+          />
+        </aside>
+      )}
 
       <AnimatePresence>
         {isOpen && (
