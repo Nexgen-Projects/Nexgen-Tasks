@@ -95,6 +95,35 @@
   --heatmap-protected: #38bdf8;
 }
 
+[data-theme="aurora"] body,
+[data-theme="aurora"] .min-h-screen,
+.theme-aurora {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse 75% 55% at 12% 0%,
+      rgba(52, 211, 153, 0.16) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 88% 5%,
+      rgba(129, 140, 248, 0.14) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(49, 46, 129, 0.12) 0%,
+      transparent 55%,
+      rgba(76, 29, 149, 0.1) 100%
+    );
+  background-repeat: no-repeat;
+}
+
+[data-theme="aurora"] .min-h-screen:not(body) {
+  background-color: transparent;
+  background-image: none;
+}
+
 [data-theme="cyberpunk"],
 .theme-cyberpunk {
   --primary: #ff2ea8;
@@ -148,9 +177,9 @@
 .theme-nebula {
   background-color: var(--background);
   background-image:
-    radial-gradient(circle at 20% 30%, rgba(196, 181, 253, 0.45) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 70% 65%, rgba(240, 171, 252, 0.35) 0 1px, transparent 1.8px),
-    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, 0.25) 0 1px, transparent 1.4px);
+    radial-gradient(circle at 20% 30%, rgba(196, 181, 253, 0.58) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 70% 65%, rgba(240, 171, 252, 0.46) 0 1px, transparent 2px),
+    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, 0.34) 0 1px, transparent 1.6px);
   background-size: 180px 180px, 240px 240px, 320px 320px;
   background-repeat: repeat;
 }
@@ -233,17 +262,17 @@
   background-color: var(--background);
   background-image:
     radial-gradient(
-      ellipse 80% 500px at 50% -120px,
+      ellipse 120% 85% at 50% -20%,
       rgba(251, 191, 36, 0.26) 0%,
-      rgba(249, 115, 22, 0.12) 42%,
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 120% 700px at 50% -220px,
-      rgba(249, 115, 22, 0.06) 0%,
-      transparent 70%
+      rgba(249, 115, 22, 0.12) 45%,
+      transparent 100%
     );
   background-repeat: no-repeat;
+}
+
+[data-theme="eclipse"] .min-h-screen:not(body) {
+  background-color: transparent;
+  background-image: none;
 }
 
 [data-theme="gold"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
