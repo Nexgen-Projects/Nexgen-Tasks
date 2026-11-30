@@ -36,7 +36,7 @@ export async function GET() {
   const userId = await getUsuarioId();
 
   if (!userId) {
-    return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
   const weeklyTasks = await prisma.weeklyTask.findMany({
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   const userId = await getUsuarioId();
 
   if (!userId) {
-    return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
   try {
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
         error:
           error instanceof Error
             ? error.message
-            : "NÃ£o foi possÃ­vel salvar a agenda",
+            : "Não foi possível salvar a agenda",
       },
       { status: 400 },
     );

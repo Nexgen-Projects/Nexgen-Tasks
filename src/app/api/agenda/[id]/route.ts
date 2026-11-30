@@ -43,7 +43,7 @@ export async function PATCH(
   const userId = await getUsuarioId();
 
   if (!userId) {
-    return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
   try {
@@ -75,7 +75,7 @@ export async function PATCH(
 
       if (matchingTasks.length === 0) {
         return NextResponse.json(
-          { error: "Bloco semanal nÃ£o encontrado" },
+          { error: "Bloco semanal não encontrado" },
           { status: 404 },
         );
       }
@@ -116,7 +116,7 @@ export async function PATCH(
 
       if (result.count === 0) {
         return NextResponse.json(
-          { error: "Bloco semanal nÃ£o encontrado" },
+          { error: "Bloco semanal não encontrado" },
           { status: 404 },
         );
       }
@@ -141,7 +141,7 @@ export async function PATCH(
 
     if (!updatedTask) {
       return NextResponse.json(
-        { error: "Bloco semanal nÃ£o encontrado" },
+        { error: "Bloco semanal não encontrado" },
         { status: 404 },
       );
     }
@@ -156,7 +156,7 @@ export async function PATCH(
         error:
           error instanceof Error
             ? error.message
-            : "NÃ£o foi possÃ­vel atualizar a agenda",
+            : "Não foi possível atualizar a agenda",
       },
       { status: 400 },
     );
@@ -170,7 +170,7 @@ export async function DELETE(
   const userId = await getUsuarioId();
 
   if (!userId) {
-    return NextResponse.json({ error: "NÃ£o autorizado" }, { status: 401 });
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
   const { id } = await params;
