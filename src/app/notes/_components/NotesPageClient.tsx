@@ -149,7 +149,7 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
             onChange={(event) => setSearchTerm(event.target.value)}
             aria-label="Buscar anotações"
             placeholder="Buscar por título ou conteúdo..."
-            className="w-full rounded-full border border-transparent bg-[var(--bgcard)] py-3 pl-12 pr-12 text-base text-[var(--text)] shadow-sm outline-none transition placeholder:text-[var(--subText)] focus:border-[var(--primary)]/45 focus:ring-2 focus:ring-[var(--primary)]/15 sm:text-sm"
+            className="notes-search-input w-full rounded-full border border-transparent bg-[var(--bgcard)] py-3 pl-12 pr-12 text-base text-[var(--text)] shadow-sm outline-none transition placeholder:text-[var(--subText)] focus:border-[var(--primary)]/45 focus:ring-2 focus:ring-[var(--primary)]/15 sm:text-sm"
           />
           {searchTerm && (
             <button
