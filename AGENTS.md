@@ -98,6 +98,15 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - Compras da Loja debitam moedas (escudo 500, multiplicador de recompensas 300 por 24h, congelador 800, IA extra 150). `usuario.total_xp_spent` é DEPRECATED (não escrever); usa-se `total_coins_spent`. `pack_purchase` está reservado para venda futura de pacotes (pagamento real não implementado).
 - Scripts: `scripts/grant-initial-coins.ts` (retroativo, já aplicado) e `scripts/recalc-longest-streak.ts` (já aplicado).
 
+### Histórico de moedas
+
+- Rota canônica `/loja/historico` (server component protegido por sessão) e API `GET /api/coins/transactions?filter=all|income|expense&limit=20&cursor=...`, sempre filtrada pelo `id_usuario` da sessão; `userId` nunca vem da query.
+- Acesso contextual pelo saldo em `GamificationProgress` (Sidebar e Perfil) e pelo botão "Ver extrato" da Loja. **Não** existe item novo na Sidebar.
+- Lançamentos com `amount = 0` (marcadores `admin_test` do Modo Admin) não aparecem. `income` = `amount > 0`, `expense` = `amount < 0`, `all` = `amount != 0`. `admin_adjust` real continua visível.
+- Paginação keyset por `(createdAt DESC, id DESC)` sobre o índice existente, com cursor opaco `createdAtISO|id` validado (inválido → HTTP 400). `limit` padrão 20, máximo 50; a consulta busca `limit + 1` para saber se há próxima página.
+- Regras puras em `src/lib/coin-history.ts` (rótulos/ícones, sinal, data pt-BR, cursor). A página lê `usuario.timezone` no servidor, resolve com fallback `America/Sao_Paulo` e passa como prop para o cliente formatar as datas.
+- UI: abas Todas/Ganhos/Gastos com `aria-pressed`, "Saldo após" em cada linha, `tabular-nums`, skeleton, empty state e "Carregar mais". Sem migration; `coin_transaction` já existente.
+
 ### Atividade (/conquistas, aba Atividade)
 
 - Mapa estilo GitHub em `src/lib/heatmap.ts` e `src/app/conquistas/_components/AtividadeTab.tsx`; endpoint `GET /api/conquistas/atividade?year=AAAA` com `availableYears`; seletor de ano, prefetch e cache por ano. Semana começa na segunda.

@@ -38,6 +38,10 @@ const pageHeaders: Record<string, { title: string; subtitle: string }> = {
     title: "Loja",
     subtitle: "Itens e upgrades com moedas",
   },
+  "/loja/historico": {
+    title: "Histórico de moedas",
+    subtitle: "Seus ganhos e gastos",
+  },
   "/profile": {
     title: "Meu Perfil",
     subtitle: "Sua conta e progresso",

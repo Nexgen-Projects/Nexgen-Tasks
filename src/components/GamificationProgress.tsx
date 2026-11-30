@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coins, Flame } from "lucide-react";
+import Link from "next/link";
+import { Coins, Flame, History } from "lucide-react";
 import type { GamificationStats } from "@/lib/gamification";
 
 type Props = {
@@ -69,10 +70,18 @@ export default function GamificationProgress({ stats: externalStats }: Props) {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-          <Coins className="h-4 w-4 text-amber-500" aria-hidden />
-          <span>{stats.coins ?? 0} moedas</span>
-        </div>
+        <Link
+          href="/loja/historico"
+          aria-label={`Ver histórico de moedas (${stats.coins ?? 0} moedas)`}
+          className="-mx-1 inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--subbackground)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+        >
+          <Coins className="h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+          <span className="whitespace-nowrap">{stats.coins ?? 0} moedas</span>
+          <History
+            className="h-3.5 w-3.5 shrink-0 text-[var(--subText)]"
+            aria-hidden
+          />
+        </Link>
       </div>
 
       <div>
