@@ -43,10 +43,7 @@ async function fetchAiQuota(): Promise<AiQuota | null> {
     const lastAiQueryAt =
       typeof data.lastAiQueryAt === "string" ? data.lastAiQueryAt : null;
 
-    // Checagem do cookie do modo admin no lado do cliente
-    const isAdminMode =
-      typeof document !== "undefined" &&
-      document.cookie.includes("admin_mode_enabled=true");
+    const isAdminMode = data.isAdmin === true;
 
     // Janela de 24 horas comparando milissegundos puros (evita problemas de fuso)
     let calculatedCanUseAi =

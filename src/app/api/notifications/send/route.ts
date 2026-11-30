@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import webpush from "web-push";
+import { isAdminModeEnabledForUser } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
 
@@ -30,6 +31,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
   }
 
+  if (!(await isAdminModeEnabledForUser(userId))) {
+    return NextResponse.json(
+      { error: "Modo Admin necessário" },
+      { status: 403 },
+    );
+  }
+
   const vapidConfig = getVapidConfig();
 
   if (!vapidConfig) {
@@ -51,16 +59,28 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
-    title?: string;
-    body?: string;
-    url?: string;
-  };
-  const payload = JSON.stringify({
-    title: body.title || "Nexgen Tasks",
-    body: body.body || "Notificacao de teste ativada com sucesso.",
-    url: body.url || "/dashboard",
-  });
+  const rawBody = await req.json().catch(() => null);
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return NextResponse.json(
+      { error: "Corpo da requisição inválido" },
+      { status: 400 },
+    );
+  }
+  const body = rawBody as Record<string, unknown>;
+  const title =
+    typeof body.title === "string" && body.title.trim()
+      ? body.title.trim().slice(0, 120)
+      : "Nexgen Tasks";
+  const message =
+    typeof body.body === "string" && body.body.trim()
+      ? body.body.trim().slice(0, 500)
+      : "Notificacao de teste ativada com sucesso.";
+  const requestedUrl = typeof body.url === "string" ? body.url : "/dashboard";
+  const url =
+    requestedUrl.startsWith("/") && !requestedUrl.startsWith("//")
+      ? requestedUrl.slice(0, 500)
+      : "/dashboard";
+  const payload = JSON.stringify({ title, body: message, url });
 
   webpush.setVapidDetails(
     vapidConfig.subject,

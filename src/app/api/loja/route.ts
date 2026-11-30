@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { claimAdminOperationInTx } from "@/lib/admin-operation";
 import { syncAchievements } from "@/lib/achievements";
 import {
-  debitCoinsInTx,
+  debitCoinsInTxWithResult,
   InsufficientCoinsError,
   isValidUuid,
 } from "@/lib/coins";
@@ -15,7 +16,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const { item, purchaseUuid } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json(
+      { error: "Corpo da requisição inválido" },
+      { status: 400 },
+    );
+  }
+  const { item, purchaseUuid } = body as {
+    item?: unknown;
+    purchaseUuid?: unknown;
+  };
 
   if (item !== "streak-shield") {
     return NextResponse.json({ error: "Item inválido" }, { status: 400 });
@@ -48,19 +59,7 @@ export async function POST(req: Request) {
       const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
 
       if (!isAdmin) {
-        const existingTx = await tx.coinTransaction.findUnique({
-          where: { idempotencyKey },
-          select: { id: true },
-        });
-        if (existingTx) {
-          return {
-            coins: usuario.coins,
-            xpPoints: usuario.xpPoints,
-            streakShields: usuario.streakShields,
-          };
-        }
-
-        const newBalance = await debitCoinsInTx(
+        const debit = await debitCoinsInTxWithResult(
           tx,
           id_usuario,
           cost,
@@ -72,6 +71,14 @@ export async function POST(req: Request) {
           },
         );
 
+        if (!debit.applied) {
+          const fresh = await tx.usuario.findUnique({
+            where: { id_usuario },
+            select: { coins: true, xpPoints: true, streakShields: true },
+          });
+          return fresh;
+        }
+
         const updated = await tx.usuario.update({
           where: { id_usuario },
           data: {
@@ -82,9 +89,24 @@ export async function POST(req: Request) {
         });
 
         return {
-          coins: newBalance,
+          coins: debit.balance,
           xpPoints: updated.xpPoints,
           streakShields: updated.streakShields,
+        };
+      }
+
+      const claimed = await claimAdminOperationInTx(
+        tx,
+        id_usuario,
+        purchaseUuid,
+        "shop-shield",
+        "Resgate admin: Escudo de Streak",
+      );
+      if (!claimed) {
+        return {
+          coins: usuario.coins,
+          xpPoints: usuario.xpPoints,
+          streakShields: usuario.streakShields,
         };
       }
 

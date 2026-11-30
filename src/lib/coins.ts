@@ -4,6 +4,7 @@ import {
   creditCoinsInAdapter,
   creditCoinsWithStore,
   debitCoinsInAdapter,
+  debitCoinsInAdapterWithResult,
   debitCoinsWithStore,
   grantLevelUpCoinsInAdapter,
   grantLevelUpCoinsWithStore,
@@ -12,6 +13,7 @@ import {
   type CoinStore,
   type CoinTransactionOpts,
   type CoinTxAdapter,
+  type DebitCoinsResult,
 } from "./coins-engine";
 
 export * from "./coins-engine";
@@ -144,6 +146,22 @@ export async function debitCoinsInTx(
   opts?: CoinTransactionOpts & { type?: CoinDebitType },
 ): Promise<number> {
   return debitCoinsInAdapter(
+    createPrismaTxAdapter(tx),
+    userId,
+    amount,
+    idempotencyKey,
+    opts,
+  );
+}
+
+export async function debitCoinsInTxWithResult(
+  tx: PrismaTxClient,
+  userId: number,
+  amount: number,
+  idempotencyKey: string,
+  opts?: CoinTransactionOpts & { type?: CoinDebitType },
+): Promise<DebitCoinsResult> {
+  return debitCoinsInAdapterWithResult(
     createPrismaTxAdapter(tx),
     userId,
     amount,

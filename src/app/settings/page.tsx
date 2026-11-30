@@ -4,9 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import "react-toastify/dist/ReactToastify.css";
 
 import { getNotificationSettings } from "@/app/settings/actions";
+import { isAdminModeEnabledForUser } from "@/lib/admin-auth";
 import { getUsuarioId } from "@/lib/usuario";
 import { prisma } from "@/lib/prisma";
 import AdminModeToggle from "@/components/AdminModeToggle";
+import AdminTestTools from "@/components/AdminTestTools";
 import PushNotificationSettings from "@/components/PushNotificationSettings";
 import ThemeSwitch from "@/components/ThemeSwitch";
 
@@ -14,12 +16,16 @@ export default async function SettingsPage() {
   const notificationSettings = await getNotificationSettings();
   const userId = await getUsuarioId();
   let isAdminRole = false;
+  let isAdminMode = false;
   if (userId) {
     const usuario = await prisma.usuario.findUnique({
       where: { id_usuario: userId },
       select: { role: true },
     });
     isAdminRole = usuario?.role === "USER_ADMIN";
+    isAdminMode = isAdminRole
+      ? await isAdminModeEnabledForUser(userId)
+      : false;
   }
 
   return (
@@ -43,7 +49,10 @@ export default async function SettingsPage() {
           </div>
           <ThemeSwitch />
         </div>
-        <PushNotificationSettings initialSettings={notificationSettings} />
+        <PushNotificationSettings
+          initialSettings={notificationSettings}
+          isAdminMode={isAdminMode}
+        />
       </div>
       {isAdminRole && (
         <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md space-y-4 mt-6">
@@ -51,6 +60,7 @@ export default async function SettingsPage() {
             Configurações de Administrador
           </h3>
           <AdminModeToggle />
+          <AdminTestTools isAdminMode={isAdminMode} />
         </div>
       )}
     </div>

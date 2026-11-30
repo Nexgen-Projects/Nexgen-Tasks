@@ -104,9 +104,17 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 
 ### Temas
 
-- Catálogo único e puro em `src/lib/themes.ts`: `default` (nível 1), `dracula` (3), `emerald` (5), `cyberpunk` (8) e `gold` (12). A regra de desbloqueio é `level >= requiredLevel || unlockedThemes.includes(themeId)`; temas comprados antes da mudança continuam válidos.
+- Catálogo único e puro em `src/lib/themes.ts`: `default` (nível 1), `dracula` (3), `emerald` (5), `aurora` (6), `cyberpunk` (8), `nebula` (10), `gold` (12) e `eclipse` (15, secreto). A regra de desbloqueio é `level >= requiredLevel || unlockedThemes.includes(themeId)`; temas comprados antes da mudança continuam válidos.
 - `equipTheme` e `POST /api/loja/select-theme` aplicam a regra estrita no servidor, sem bypass administrativo. `POST /api/loja/buy-theme` retorna HTTP 410 sem acessar banco, moedas ou ledger, e `purchaseTheme` foi removido.
-- A Loja mostra tema ativo, botão de equipar ou bloqueio com `Lock`, nível exigido e níveis restantes. A prévia continua disponível para qualquer tema.
+- A Loja mostra tema ativo, botão de equipar ou bloqueio com `Lock`, nível exigido e níveis restantes. A prévia fica disponível para temas públicos; Eclipse secreto só pode ser previsto/equipado depois de desbloqueado.
 - O servidor calcula `newlyUnlockedThemes` após XP de tarefa/conquista e o cliente apenas exibe o toast `Novo tema desbloqueado: <nome>` com ícone `Palette`.
 - `usuario.unlockedThemes` (String[]) e `currentTheme` persistem o acesso e a escolha. CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>`; `Providers.tsx` usa `ThemeProvider` e `ThemeSync`. Equipar `default` preserva o modo escuro; tema inválido cai para `default`.
 - O tema Dourado tem contraste validado por teste e overrides de botão restritos a `[data-theme="gold"], .theme-gold`, sem alterar os demais temas. Nenhuma migration foi necessária.
+
+### Modo Admin e ferramentas de teste
+
+- Autorização central em `src/lib/admin-auth.ts`: `requireAdminMode()` exige sessão, `Usuario.role === "USER_ADMIN"` e cookie exato `admin_mode_enabled=true`. Sem sessão retorna 401; role incorreto ou Modo Admin desligado retorna 403.
+- `GET/POST /api/admin/test-tools` usam essa autorização e operam somente no `id_usuario` da sessão. `POST` tem allowlist de ações e UUID de operação; nunca aceita userId pelo corpo.
+- `src/lib/admin-test-tools.ts` concentra XP/nível, ajuste de moedas via ledger, resgates da Loja, dias reais/protegidos, ciclo de proteção, conquistas (inclusive secretas) e temas. A UI está em `src/components/AdminTestTools.tsx`, exibida em Configurações para admins.
+- Resgates admin da Loja e concessões de XP usam `claimAdminOperationInTx` para idempotência. O marcador é um lançamento `amount=0`, `type=admin_test` no ledger; não altera saldo nem quebra a invariante `usuario.coins = SUM(coin_transaction.amount)`.
+- IA e teste de Push usam `isAdmin` calculado no servidor. `POST /api/notifications/send` exige Modo Admin. Nenhuma migration foi necessária.

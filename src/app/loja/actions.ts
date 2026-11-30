@@ -1,8 +1,9 @@
 ﻿"use server";
 
+import { claimAdminOperationInTx } from "@/lib/admin-operation";
 import { syncAchievements } from "@/lib/achievements";
 import {
-  debitCoinsInTx,
+  debitCoinsInTxWithResult,
   InsufficientCoinsError,
   isValidUuid,
 } from "@/lib/coins";
@@ -111,19 +112,7 @@ export async function purchaseStreakFreeze(purchaseUuid: string) {
       const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
 
       if (!isAdmin) {
-        const existingTx = await tx.coinTransaction.findUnique({
-          where: { idempotencyKey },
-          select: { id: true },
-        });
-        if (existingTx) {
-          return {
-            coins: usuario.coins,
-            xpPoints: usuario.xpPoints,
-            streakFrozenUntil: usuario.streakFrozenUntil,
-          };
-        }
-
-        const finalCoins = await debitCoinsInTx(
+        const debit = await debitCoinsInTxWithResult(
           tx,
           id_usuario,
           cost,
@@ -134,6 +123,18 @@ export async function purchaseStreakFreeze(purchaseUuid: string) {
             description: "Compra: Congelador de Streak (7 dias)",
           },
         );
+
+        if (!debit.applied) {
+          const fresh = await tx.usuario.findUnique({
+            where: { id_usuario },
+            select: {
+              coins: true,
+              xpPoints: true,
+              streakFrozenUntil: true,
+            },
+          });
+          return fresh;
+        }
 
         const now = new Date();
         const baseDate =
@@ -154,9 +155,24 @@ export async function purchaseStreakFreeze(purchaseUuid: string) {
         });
 
         return {
-          coins: finalCoins,
+          coins: debit.balance,
           xpPoints: updated.xpPoints,
           streakFrozenUntil: updated.streakFrozenUntil,
+        };
+      }
+
+      const claimed = await claimAdminOperationInTx(
+        tx,
+        id_usuario,
+        purchaseUuid,
+        "shop-freeze",
+        "Resgate admin: Congelador de Streak",
+      );
+      if (!claimed) {
+        return {
+          coins: usuario.coins,
+          xpPoints: usuario.xpPoints,
+          streakFrozenUntil: usuario.streakFrozenUntil,
         };
       }
 
@@ -239,20 +255,7 @@ export async function purchaseAdvancedAi(purchaseUuid: string) {
       const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
 
       if (!isAdmin) {
-        const existingTx = await tx.coinTransaction.findUnique({
-          where: { idempotencyKey },
-          select: { id: true },
-        });
-        if (existingTx) {
-          return {
-            coins: usuario.coins,
-            xpPoints: usuario.xpPoints,
-            advancedAiUses: usuario.advancedAiUses,
-            purchasedAiQueries: usuario.purchasedAiQueries,
-          };
-        }
-
-        const finalCoins = await debitCoinsInTx(
+        const debit = await debitCoinsInTxWithResult(
           tx,
           id_usuario,
           cost,
@@ -263,6 +266,19 @@ export async function purchaseAdvancedAi(purchaseUuid: string) {
             description: "Compra: Consulta Extra de IA",
           },
         );
+
+        if (!debit.applied) {
+          const fresh = await tx.usuario.findUnique({
+            where: { id_usuario },
+            select: {
+              coins: true,
+              xpPoints: true,
+              advancedAiUses: true,
+              purchasedAiQueries: true,
+            },
+          });
+          return fresh;
+        }
 
         const updated = await tx.usuario.update({
           where: { id_usuario },
@@ -279,10 +295,26 @@ export async function purchaseAdvancedAi(purchaseUuid: string) {
         });
 
         return {
-          coins: finalCoins,
+          coins: debit.balance,
           xpPoints: updated.xpPoints,
           advancedAiUses: updated.advancedAiUses,
           purchasedAiQueries: updated.purchasedAiQueries,
+        };
+      }
+
+      const claimed = await claimAdminOperationInTx(
+        tx,
+        id_usuario,
+        purchaseUuid,
+        "shop-ai",
+        "Resgate admin: Consulta Extra de IA",
+      );
+      if (!claimed) {
+        return {
+          coins: usuario.coins,
+          xpPoints: usuario.xpPoints,
+          advancedAiUses: usuario.advancedAiUses,
+          purchasedAiQueries: usuario.purchasedAiQueries,
         };
       }
 
