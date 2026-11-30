@@ -113,7 +113,9 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 
 ### Anotações
 
-- Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Conteúdo em texto simples, sem Markdown.
+- Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Lista em `/notes`; criação em `/notes/new` e edição em `/notes/[id]`.
+- Editor rico leve com `contentEditable` + `execCommand` e toolbar (negrito, AA, listas, Tab/Shift+Tab). `src/lib/note-html.ts` é a fonte única de sanitização (allowlist `p`, `br`, `strong`, `em`, `u`, `ul`, `ol`, `li`; `<b>/<i>/<div>` e spans de estilo são normalizados) e de `stripHtml` para preview/busca.
+- Conteúdo persiste como HTML seguro no mesmo campo `content`; notas antigas em texto puro com `\n` continuam válidas (`noteContentToHtml` escapa e converte quebras). Nunca renderizar HTML de nota sem passar pela sanitização.
 - Modelo `Note` mapeado para `note`, com UUID, `title`, `content`, `pinned`, `color`, `userId`/`id_usuario`, `createdAt` e `updatedAt`. Relação com `Usuario` usa `onDelete: Cascade`.
 - Cores permitidas: `default`, `yellow`, `blue`, `green`, `pink` e `purple`. A interface usa mistura de cor sobre `var(--bgcard)` para preservar contraste em todos os temas.
 - **Anotações não rendem XP nem moedas** e não passam pelo motor de gamificação.

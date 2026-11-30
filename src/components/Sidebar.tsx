@@ -74,10 +74,10 @@ function SidebarSection({
 }) {
   return (
     <div>
-      <p className="px-4 pb-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500">
+      <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500">
         {label}
       </p>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         {items.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -87,7 +87,7 @@ function SidebarSection({
               key={item.href}
               href={item.href}
               onClick={mobile ? onClose : undefined}
-              className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
+              className={`group flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-all ${
                 active
                   ? "bg-[var(--subbackground)] text-[var(--primary)] shadow-sm"
                   : "text-[var(--text)] hover:bg-[var(--subbackground)]"
@@ -186,7 +186,7 @@ function SidebarContent({
   );
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-4 py-4">
+      <div className="flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
           <NexgenLogo className="h-8 w-8" />
           <div>
@@ -206,9 +206,9 @@ function SidebarContent({
         )}
       </div>
 
-      <div className="mx-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] px-3 py-3 shadow-sm">
+      <div className="mx-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] px-3 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-[var(--subbackground)] text-[var(--text)]">
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[var(--subbackground)] text-[var(--text)]">
             {user?.image ? (
               <img
                 src={user.image}
@@ -235,12 +235,12 @@ function SidebarContent({
             </div>
           </div>
         </div>
-        <div className="mt-3">
+        <div className="mt-2.5">
           <GamificationProgress />
         </div>
       </div>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3">
+      <nav className="sidebar-scroll flex-1 space-y-3 overflow-y-auto px-3 py-2">
         <SidebarSection
           label="Workspace"
           items={workspaceNavItems}
@@ -264,8 +264,8 @@ function SidebarContent({
         />
       </nav>
 
-      <div className="border-t border-[var(--subbackground)] px-3 py-3">
-        <div className="flex items-center justify-between rounded-xl bg-[var(--background)] px-3 py-2 text-[11px] text-[var(--subText)]">
+      <div className="border-t border-[var(--subbackground)] px-3 py-2">
+        <div className="flex items-center justify-between rounded-xl bg-[var(--background)] px-3 py-1.5 text-[11px] text-[var(--subText)]">
           {supportNavItems.map((item) => {
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);

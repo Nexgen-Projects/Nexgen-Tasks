@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Plus, Search, StickyNote, X } from "lucide-react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -12,10 +13,8 @@ import {
   sortNotes,
   toggleNotePin,
   type NoteItem,
-  type NotePayload,
 } from "@/lib/notes";
 import NoteCard from "./NoteCard";
-import NoteEditorModal from "./NoteEditorModal";
 
 interface NotesPageClientProps {
   initialNotes: NoteItem[];
@@ -24,8 +23,6 @@ interface NotesPageClientProps {
 export default function NotesPageClient({ initialNotes }: NotesPageClientProps) {
   const [notes, setNotes] = useState(initialNotes);
   const [searchTerm, setSearchTerm] = useState("");
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
   const [noteToDelete, setNoteToDelete] = useState<NoteItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [pinningIds, setPinningIds] = useState<Set<string>>(new Set());
@@ -36,54 +33,6 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
     () => sortNotes(notes.filter((note) => noteMatchesSearch(note, searchTerm))),
     [notes, searchTerm],
   );
-
-  function openCreateModal() {
-    setEditingNote(null);
-    setEditorOpen(true);
-  }
-
-  function openEditModal(note: NoteItem) {
-    setEditingNote(note);
-    setEditorOpen(true);
-  }
-
-  async function handleSave(payload: NotePayload): Promise<boolean> {
-    const isEditing = Boolean(editingNote);
-
-    try {
-      const response = await fetch(
-        isEditing ? `/api/notes/${editingNote?.id}` : "/api/notes",
-        {
-          method: isEditing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const result = (await response.json().catch(() => null)) as
-        | (NoteItem & { error?: string })
-        | { error?: string }
-        | null;
-
-      if (!response.ok || !result || !("id" in result)) {
-        toast.error(result?.error ?? "Não foi possível salvar a anotação.");
-        return false;
-      }
-
-      const savedNote = result as NoteItem;
-      setNotes((current) =>
-        sortNotes(
-          isEditing
-            ? current.map((note) => (note.id === savedNote.id ? savedNote : note))
-            : [...current, savedNote],
-        ),
-      );
-      toast.success(isEditing ? "Anotação atualizada!" : "Anotação criada!");
-      return true;
-    } catch {
-      toast.error("Não foi possível salvar a anotação.");
-      return false;
-    }
-  }
 
   async function handleTogglePin(note: NoteItem) {
     if (pinLocksRef.current.has(note.id)) return;
@@ -180,14 +129,13 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
+          <Link
+            href="/notes/new"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] px-5 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:shadow-lg sm:w-auto"
           >
             <Plus className="h-4 w-4" aria-hidden />
             Nova anotação
-          </button>
+          </Link>
         </div>
 
         <div className="relative mb-6 w-full max-w-xl">
@@ -224,14 +172,13 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--subText)]">
               Crie sua primeira anotação para guardar ideias e lembretes com segurança.
             </p>
-            <button
-              type="button"
-              onClick={openCreateModal}
+            <Link
+              href="/notes/new"
               className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] px-5 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:shadow-lg"
             >
               <Plus className="h-4 w-4" aria-hidden />
               Criar primeira anotação
-            </button>
+            </Link>
           </section>
         ) : filteredNotes.length === 0 ? (
           <section className="rounded-[28px] border border-dashed border-[var(--subbackground)] bg-[var(--bgcard)]/82 px-6 py-16 text-center">
@@ -249,7 +196,6 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
               <NoteCard
                 key={note.id}
                 note={note}
-                onEdit={openEditModal}
                 onTogglePin={handleTogglePin}
                 onDelete={setNoteToDelete}
                 pinDisabled={pinningIds.has(note.id)}
@@ -258,17 +204,6 @@ export default function NotesPageClient({ initialNotes }: NotesPageClientProps) 
           </section>
         )}
       </main>
-
-      {editorOpen && (
-        <NoteEditorModal
-          note={editingNote}
-          onClose={() => {
-            setEditorOpen(false);
-            setEditingNote(null);
-          }}
-          onSave={handleSave}
-        />
-      )}
 
       {noteToDelete && (
         <ConfirmModal

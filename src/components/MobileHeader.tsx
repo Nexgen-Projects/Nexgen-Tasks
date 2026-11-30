@@ -48,11 +48,32 @@ const pageHeaders: Record<string, { title: string; subtitle: string }> = {
   },
 };
 
+const dynamicPageHeaders: Array<{
+  pattern: RegExp;
+  header: { title: string; subtitle: string };
+}> = [
+  {
+    pattern: /^\/notes\/new\/?$/,
+    header: {
+      title: "Nova anotação",
+      subtitle: "Escreva e formate seu texto",
+    },
+  },
+  {
+    pattern: /^\/notes\/[^/]+\/?$/,
+    header: {
+      title: "Editar anotação",
+      subtitle: "Ajuste o conteúdo e as cores",
+    },
+  },
+];
+
 export default function MobileHeader({ onOpenSidebar }: MobileHeaderProps) {
   const { data: session } = useSession();
   const pathname = usePathname();
   const pageHeader =
     pageHeaders[pathname] ??
+    dynamicPageHeaders.find(({ pattern }) => pattern.test(pathname))?.header ??
     Object.entries(pageHeaders).find(([route]) =>
       pathname.startsWith(`${route}/`),
     )?.[1] ?? {

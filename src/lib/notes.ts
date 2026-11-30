@@ -1,6 +1,15 @@
+import { isNoteHtml, sanitizeNoteHtml, stripHtml } from "./note-html.ts";
+
 export const MAX_NOTE_TITLE_LENGTH = 120;
 export const MAX_NOTE_CONTENT_LENGTH = 20_000;
 export const MAX_NOTE_REQUEST_BODY_BYTES = 128 * 1024;
+
+const NOTE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidNoteId(id: string): boolean {
+  return NOTE_ID_PATTERN.test(id);
+}
 
 export const NOTE_COLOR_PRESETS = [
   { value: "default", label: "Sem cor", accent: null, mixPercent: 0 },
@@ -82,17 +91,21 @@ function validateContent(value: unknown): string | null {
     throw new Error("Conteúdo deve ser um texto");
   }
 
-  const content = value.trim();
-  if (!content) {
+  const sanitized = isNoteHtml(value)
+    ? sanitizeNoteHtml(value)
+    : value.trim();
+  const plainText = stripHtml(sanitized);
+
+  if (!plainText) {
     return null;
   }
-  if (content.length > MAX_NOTE_CONTENT_LENGTH) {
+  if (plainText.length > MAX_NOTE_CONTENT_LENGTH) {
     throw new Error(
       `Conteúdo deve ter no máximo ${MAX_NOTE_CONTENT_LENGTH} caracteres`,
     );
   }
 
-  return content;
+  return sanitized;
 }
 
 function validatePinned(value: unknown): boolean {
@@ -238,9 +251,9 @@ export function noteMatchesSearch(
     return true;
   }
 
-  return normalizeNoteSearch(`${note.title} ${note.content ?? ""}`).includes(
-    normalizedQuery,
-  );
+  return normalizeNoteSearch(
+    `${note.title} ${stripHtml(note.content ?? "")}`,
+  ).includes(normalizedQuery);
 }
 
 export function sortNotes<T extends { pinned: boolean; updatedAt: string }>(

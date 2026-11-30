@@ -1,11 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Pencil, Pin, Trash2 } from "lucide-react";
 import { getNoteColorBackground, type NoteItem } from "@/lib/notes";
+import { stripHtml } from "@/lib/note-html";
 
 interface NoteCardProps {
   note: NoteItem;
-  onEdit: (note: NoteItem) => void;
   onTogglePin: (note: NoteItem) => void;
   onDelete: (note: NoteItem) => void;
   pinDisabled?: boolean;
@@ -13,15 +14,36 @@ interface NoteCardProps {
 
 export default function NoteCard({
   note,
-  onEdit,
   onTogglePin,
   onDelete,
   pinDisabled = false,
 }: NoteCardProps) {
+  const router = useRouter();
+  const preview = stripHtml(note.content);
+  const href = `/notes/${note.id}`;
+
+  function openNote() {
+    router.push(href);
+  }
+
   return (
     <article
+      role="link"
+      tabIndex={0}
+      aria-label={`Abrir anotação ${note.title}`}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        openNote();
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openNote();
+        }
+      }}
       style={{ backgroundColor: getNoteColorBackground(note.color) }}
-      className="flex min-h-52 flex-col rounded-[24px] border border-[var(--subbackground)] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)]/35 hover:shadow-lg sm:p-5"
+      className="flex min-h-52 cursor-pointer flex-col rounded-[24px] border border-[var(--subbackground)] p-4 shadow-sm outline-none transition hover:-translate-y-0.5 hover:border-[var(--primary)]/35 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45 sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -39,7 +61,10 @@ export default function NoteCard({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            onClick={() => onTogglePin(note)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onTogglePin(note);
+            }}
             disabled={pinDisabled}
             aria-label={note.pinned ? "Desafixar anotação" : "Fixar anotação"}
             title={note.pinned ? "Desafixar" : "Fixar"}
@@ -54,7 +79,10 @@ export default function NoteCard({
           </button>
           <button
             type="button"
-            onClick={() => onEdit(note)}
+            onClick={(event) => {
+              event.stopPropagation();
+              openNote();
+            }}
             aria-label="Editar anotação"
             title="Editar"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bgcard)]/55 text-[var(--subText)] transition hover:bg-[var(--bgcard)] hover:text-[var(--text)]"
@@ -63,7 +91,10 @@ export default function NoteCard({
           </button>
           <button
             type="button"
-            onClick={() => onDelete(note)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(note);
+            }}
             aria-label="Excluir anotação"
             title="Excluir"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition hover:bg-red-500/18"
@@ -73,9 +104,9 @@ export default function NoteCard({
         </div>
       </div>
 
-      {note.content && (
-        <p className="mt-3 line-clamp-8 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text)]">
-          {note.content}
+      {preview && (
+        <p className="mt-3 line-clamp-8 whitespace-pre-line break-words text-sm leading-6 text-[var(--text)]">
+          {preview}
         </p>
       )}
     </article>
