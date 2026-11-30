@@ -656,8 +656,7 @@ export default function LojaPage() {
           <div>
             <h2 className="text-2xl font-bold text-(--text)">Temas</h2>
             <p className="mt-1 text-sm text-(--subText)">
-              Desbloqueie temas ao subir de nível. Temas adquiridos antes da
-              mudança continuam disponíveis.
+              Desbloqueie novos visuais conforme sobe de nível.
             </p>
           </div>
 
@@ -675,66 +674,70 @@ export default function LojaPage() {
               return (
                 <article
                   key={theme.id}
-                  className={`rounded-3xl border p-5 shadow-sm ${active ? "border-(--primary)/40 bg-(--primary)/10" : "border-(--subbackground) bg-(--bgcard)"}`}
+                  className={`flex h-full flex-col justify-between rounded-3xl border p-5 shadow-sm ${active ? "border-(--primary)/40 bg-(--primary)/10" : "border-(--subbackground) bg-(--bgcard)"}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`rounded-2xl p-3 ${active ? "bg-(--primary)/20 text-(--primary)" : "bg-(--subbackground) text-(--subText)"}`}
-                    >
-                      {theme.icon}
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${active ? "bg-(--primary)/20 text-(--primary)" : unlocked ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}
-                    >
-                      {!active && !unlocked && (
-                        <Lock className="h-3 w-3" aria-hidden />
-                      )}
-                      {active
-                        ? "Ativo"
-                        : unlocked
-                          ? "Desbloqueado"
-                          : "Bloqueado"}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-xl font-bold text-(--text)">
-                    {theme.name}
-                  </h3>
-                  <p className="mt-2 text-sm leading-6 text-(--subText)">
-                    {theme.description}
-                  </p>
-                  <div className="mt-4 rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                    <p>Nível {theme.requiredLevel}</p>
-                    {!unlocked && (
-                      <p className="mt-1 text-amber-500">
-                        Faltam {levelsRemaining}{" "}
-                        {levelsRemaining === 1 ? "nível" : "níveis"}.
-                      </p>
-                    )}
-                  </div>
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewTheme(theme.id)}
-                      className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground)"
-                    >
-                      <Eye className="h-4 w-4" aria-hidden /> Visualizar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleEquipTheme(theme.id)}
-                      disabled={
-                        active || !unlocked || equippingTheme || loading
-                      }
-                      className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
-                    >
-                      {equippingTheme
-                        ? "Equipando..."
-                        : active
-                          ? "Equipado"
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`rounded-2xl p-3 ${active ? "bg-(--primary)/20 text-(--primary)" : "bg-(--subbackground) text-(--subText)"}`}
+                      >
+                        {theme.icon}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${active ? "bg-(--primary)/20 text-(--primary)" : unlocked ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}
+                      >
+                        {!active && !unlocked && (
+                          <Lock className="h-3 w-3" aria-hidden />
+                        )}
+                        {active
+                          ? "Ativo"
                           : unlocked
-                            ? "Equipar"
-                            : `Nível ${theme.requiredLevel}`}
-                    </button>
+                            ? "Desbloqueado"
+                            : "Bloqueado"}
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-xl font-bold text-(--text)">
+                      {theme.name}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-(--subText)">
+                      {theme.description}
+                    </p>
+                  </div>
+                  <div className="mt-4">
+                    <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
+                      <p>Nível {theme.requiredLevel}</p>
+                      {!unlocked && (
+                        <p className="mt-1 text-amber-500">
+                          Faltam {levelsRemaining}{" "}
+                          {levelsRemaining === 1 ? "nível" : "níveis"}.
+                        </p>
+                      )}
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewTheme(theme.id)}
+                        className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground)"
+                      >
+                        <Eye className="h-4 w-4" aria-hidden /> Visualizar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleEquipTheme(theme.id)}
+                        disabled={
+                          active || !unlocked || equippingTheme || loading
+                        }
+                        className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
+                      >
+                        {equippingTheme
+                          ? "Equipando..."
+                          : active
+                            ? "Equipado"
+                            : unlocked
+                              ? "Equipar"
+                              : `Nível ${theme.requiredLevel}`}
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
