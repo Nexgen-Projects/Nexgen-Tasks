@@ -498,6 +498,94 @@ describe("Cron runStreakProtection — longestStreak e streakCount", () => {
     assert.deepEqual(syncedAchievementUsers, []);
   });
 
+  it("não protege nem consome escudo quando streakCount = 0", async () => {
+    const { store, users, history, syncedAchievementUsers } =
+      makeInMemoryProtectionStore({
+        users: [
+          {
+            id_usuario: 6,
+            streakCount: 0,
+            longestStreak: 0,
+            streakShields: 1,
+            streakFrozenUntil: null,
+          },
+        ],
+        historyByUser: new Map(),
+      });
+
+    const result = await runStreakProtection(
+      store,
+      new Date(2026, 7, 7, 8, 0, 0),
+    );
+
+    assert.deepEqual(result, {
+      protectedDays: 0,
+      resetStreaks: 0,
+      longestStreakUpdated: 0,
+    });
+    assert.equal(users.get(6)!.streakShields, 1);
+    assert.equal(history.get(6)?.length ?? 0, 0);
+    assert.deepEqual(syncedAchievementUsers, []);
+  });
+
+  it("não cria histórico de congelamento quando streakCount = 0", async () => {
+    const frozenUntil = new Date(2026, 7, 10, 0, 0, 0);
+    const { store, users, history, syncedAchievementUsers } =
+      makeInMemoryProtectionStore({
+        users: [
+          {
+            id_usuario: 7,
+            streakCount: 0,
+            longestStreak: 0,
+            streakShields: 0,
+            streakFrozenUntil: frozenUntil,
+          },
+        ],
+        historyByUser: new Map(),
+      });
+    const guardedStore: StreakProtectionStore = {
+      ...store,
+      findCandidateUsers: async () => [users.get(7)!],
+    };
+
+    const result = await runStreakProtection(
+      guardedStore,
+      new Date(2026, 7, 7, 8, 0, 0),
+    );
+
+    assert.deepEqual(result, {
+      protectedDays: 0,
+      resetStreaks: 0,
+      longestStreakUpdated: 0,
+    });
+    assert.equal(history.get(7)?.length ?? 0, 0);
+    assert.deepEqual(syncedAchievementUsers, []);
+  });
+
+  it("mantém o congelador ativo sem gerar proteção quando streakCount = 0", async () => {
+    const frozenUntil = new Date(2026, 7, 10, 0, 0, 0);
+    const { store, users } = makeInMemoryProtectionStore({
+      users: [
+        {
+          id_usuario: 8,
+          streakCount: 0,
+          longestStreak: 0,
+          streakShields: 0,
+          streakFrozenUntil: frozenUntil,
+        },
+      ],
+      historyByUser: new Map(),
+    });
+    const guardedStore: StreakProtectionStore = {
+      ...store,
+      findCandidateUsers: async () => [users.get(8)!],
+    };
+
+    await runStreakProtection(guardedStore, new Date(2026, 7, 7, 8, 0, 0));
+
+    assert.equal(users.get(8)!.streakFrozenUntil?.getTime(), frozenUntil.getTime());
+  });
+
   it("não faz nada quando ontem já tem registro em streak_history", async () => {
     const { store, users, syncedAchievementUsers } =
       makeInMemoryProtectionStore({

@@ -195,12 +195,13 @@ export interface StreakProtectionStore {
 /**
  * Executa a rotina diária de proteção/reset de streak para `yesterday` (baseado em `now`):
  * - Se já existe atividade/proteção ontem, não faz nada.
- * - Se há congelamento ativo ou escudo disponível:
+ * - Se `streakCount > 0` e há congelamento ativo ou escudo disponível:
  *   - registra dia protegido em `streak_history` (`xpEarned=0`, `protected=true`)
  *   - NÃO altera `streakCount` (mantém o valor atual)
  *   - recalcula a sequência contando o dia protegido e atualiza `longestStreak`
  *     se `max(longestStreak, sequência) > longestStreak`
  *   - quando `longestStreak` aumenta, dispara avaliação de conquistas
+ * - Usuários sem streak ativo são ignorados; escudo e congelador permanecem intactos.
  * - Caso contrário, se `streakCount > 0`, zera `streakCount`.
  */
 export async function runStreakProtection(
@@ -237,6 +238,10 @@ export async function runStreakProtection(
   }
 
   for (const user of users) {
+    if (user.streakCount <= 0) {
+      continue;
+    }
+
     const alreadyExists = await store.hasHistoryForDate(
       user.id_usuario,
       yesterday,

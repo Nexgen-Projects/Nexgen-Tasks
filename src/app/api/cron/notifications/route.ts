@@ -319,7 +319,7 @@ async function handleStreakProtection(now: Date) {
       findCandidateUsers: () =>
         prisma.usuario.findMany({
           where: {
-            OR: [{ streakCount: { gt: 0 } }, { streakShields: { gt: 0 } }],
+            streakCount: { gt: 0 },
           },
           select: {
             id_usuario: true,
