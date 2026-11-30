@@ -12,6 +12,7 @@
   --subText: #4c6a85;
   --button: #17466c;
   --buttonRed: #ff0000;
+  --buttonRedText: #000000;
   --taskcompleted: #c9d7e3;
   --foreground: #0f2740;
   --heatmap-0: #e2ecf5;
@@ -34,6 +35,7 @@
   --subText: #8ba8c2;
   --button: #17466c;
   --buttonRed: #ff4444;
+  --buttonRedText: #000000;
   --taskcompleted: #31465d;
   --foreground: #e9f4ff;
   --heatmap-0: #1f3349;
@@ -57,6 +59,7 @@
   --subText: #9ae6bf;
   --button: #0f5d3f;
   --buttonRed: #f87171;
+  --buttonRedText: #000000;
   --taskcompleted: #1f4a3b;
   --foreground: #ecfdf5;
   --heatmap-0: #113527;
@@ -80,6 +83,7 @@
   --subText: #b8c5e6;
   --button: #312e81;
   --buttonRed: #fb7185;
+  --buttonRedText: #000000;
   --taskcompleted: #1e2a55;
   --foreground: #eef4ff;
   --heatmap-0: #15254d;
@@ -103,6 +107,7 @@
   --subText: #e7a8f1;
   --button: #6d28d9;
   --buttonRed: #fb7185;
+  --buttonRedText: #000000;
   --taskcompleted: #3b1f5b;
   --foreground: #fff4ff;
   --heatmap-0: #25123b;
@@ -126,6 +131,7 @@
   --subText: #c4b5fd;
   --button: #4c1d95;
   --buttonRed: #fb7185;
+  --buttonRedText: #000000;
   --taskcompleted: #3b0764;
   --foreground: #f5f0ff;
   --heatmap-0: #1d1240;
@@ -160,6 +166,7 @@
   --subText: #cdbdf7;
   --button: #3b2a69;
   --buttonRed: #ff7aa2;
+  --buttonRedText: #000000;
   --taskcompleted: #2c2344;
   --foreground: #f7f2ff;
   --heatmap-0: #201836;
@@ -183,6 +190,7 @@
   --subText: #6b5c43;
   --button: #7c4a03;
   --buttonRed: #b91c1c;
+  --buttonRedText: #ffffff;
   --taskcompleted: #e6dcc8;
   --foreground: #1f1a12;
   --heatmap-0: #efe7d6;
@@ -206,6 +214,7 @@
   --subText: #e6b98a;
   --button: #7c2d12;
   --buttonRed: #fb7185;
+  --buttonRedText: #000000;
   --taskcompleted: #431407;
   --foreground: #fff4e6;
   --heatmap-0: #2d170d;

@@ -22,7 +22,7 @@ export interface Todo {
 interface TaskCardProps {
   todo: Todo;
   onToggle: (id: string, completed: boolean) => void;
-  onDelete: (id: string) => void;
+  onDelete: (todo: Todo) => void;
   onUpdate: (id: string, data: Partial<Todo>) => void;
 }
 
@@ -234,12 +234,14 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
                   </button>
                 )}
                 <button
-                  onClick={() => onDelete(todo.id)}
+                  type="button"
+                  onClick={() => onDelete(todo)}
+                  aria-label={`Excluir tarefa ${todo.title}`}
                   className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-full
                     bg-gradient-to-r from-red-500 to-red-700 text-white
                     hover:-translate-y-0.5 hover:shadow-md transition-all"
                 >
-                  <Trash2 className="w-3 h-3" /> Deletar
+                  <Trash2 className="w-3 h-3" aria-hidden /> Deletar
                 </button>
               </div>
             </div>

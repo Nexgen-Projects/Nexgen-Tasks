@@ -35,6 +35,7 @@ import TaskCard, { type Todo } from "@/components/TaskCard";
 import AddTaskForm from "@/components/AddTaskForm";
 import AiRecommendationCard from "@/components/AiRecommendationCard";
 import ConfirmModal from "@/components/ConfirmModal";
+import DeleteTaskModal from "@/components/DeleteTaskModal";
 import InputSearch from "@/components/InputSearch";
 import Sidebar from "@/components/Sidebar";
 import TaskCalendar from "@/components/TaskCalendar";
@@ -96,6 +97,8 @@ function TasksPageContent() {
   );
   const [showSidebar, setShowSidebar] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<Todo | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [filterType, setFilterType] = useState<FilterType>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -264,18 +267,39 @@ function TasksPageContent() {
     );
   }
 
-  async function handleDelete(id: string) {
-    const res = await fetch("/api/todos", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    setAllTodos((prev) => prev.filter((t) => t.id !== id));
-    toast.success("Tarefa deletada!");
-    if (res.ok) {
+  function requestDelete(todo: Todo) {
+    setTaskToDelete(todo);
+  }
+
+  async function handleDeleteConfirmed() {
+    if (!taskToDelete || deletingTask) return;
+
+    setDeletingTask(true);
+
+    try {
+      const res = await fetch("/api/todos", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: taskToDelete.id }),
+      });
       const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        toast.error(data?.error ?? "Não foi possível excluir a tarefa.");
+        return;
+      }
+
+      setAllTodos((prev) =>
+        prev.filter((todo) => todo.id !== taskToDelete.id),
+      );
+      setTaskToDelete(null);
+      toast.success("Tarefa excluída!");
       notifyUnlockedAchievements(data?.unlockedAchievements);
       notifyUnlockedThemes(data?.newlyUnlockedThemes);
+    } catch {
+      toast.error("Não foi possível excluir a tarefa.");
+    } finally {
+      setDeletingTask(false);
     }
   }
 
@@ -354,7 +378,10 @@ function TasksPageContent() {
 
       <Sidebar isOpen={showSidebar} onClose={() => setShowSidebar(false)} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 lg:ml-[290px] lg:px-8 lg:pt-8 lg:pb-8">
+      <main
+        tabIndex={-1}
+        className="mx-auto max-w-7xl px-4 py-6 lg:ml-[290px] lg:px-8 lg:pt-8 lg:pb-8"
+      >
         {/* Calendar + Search row */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 mb-6">
           <div className="space-y-6">
@@ -523,7 +550,7 @@ function TasksPageContent() {
                           key={todo.id}
                           todo={todo}
                           onToggle={handleToggle}
-                          onDelete={handleDelete}
+                          onDelete={requestDelete}
                           onUpdate={handleUpdate}
                         />
                       ))}
@@ -555,7 +582,7 @@ function TasksPageContent() {
                       key={todo.id}
                       todo={todo}
                       onToggle={handleToggle}
-                      onDelete={handleDelete}
+                      onDelete={requestDelete}
                       onUpdate={handleUpdate}
                     />
                   ))}
@@ -588,6 +615,16 @@ function TasksPageContent() {
           message="Tem certeza que deseja deletar todas as tarefas concluídas?"
           onConfirm={handleDeleteCompleted}
           onCancel={() => setShowDeleteConfirm(false)}
+        />
+      )}
+      {taskToDelete && (
+        <DeleteTaskModal
+          taskTitle={taskToDelete.title}
+          loading={deletingTask}
+          onConfirm={handleDeleteConfirmed}
+          onCancel={() => {
+            if (!deletingTask) setTaskToDelete(null);
+          }}
         />
       )}
     </div>

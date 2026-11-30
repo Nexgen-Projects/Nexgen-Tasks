@@ -219,6 +219,28 @@ describe("contraste dos novos temas", () => {
   }
 });
 
+describe("contraste do botão destrutivo", () => {
+  it("atinge contraste AA em todos os temas", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const tokens = [
+      ...css.matchAll(
+        /--buttonRed:\s*(#[0-9a-f]{6});\s*--buttonRedText:\s*(#[0-9a-f]{6});/gi,
+      ),
+    ];
+
+    assert.equal(tokens.length, 9);
+    for (const token of tokens) {
+      assert.ok(
+        contrastRatio(token[2], token[1]) >= 4.5,
+        `${token[2]} sobre ${token[1]} precisa de pelo menos 4,5:1`,
+      );
+    }
+  });
+});
+
 describe("tokens refinados", () => {
   const css = fs.readFileSync(
     path.resolve(process.cwd(), "src/app/globals.css"),
