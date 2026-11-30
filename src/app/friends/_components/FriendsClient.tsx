@@ -503,7 +503,7 @@ export default function FriendsClient({
               </label>
               <input
                 id="friend-search"
-                type="search"
+                type="text"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Buscar por nome"
