@@ -387,6 +387,45 @@ main {
   background: var(--secondary);
 }
 
+/* Editor de anotações: mantém a toolbar acessível com o teclado virtual no mobile */
+.note-toolbar {
+  top: calc(env(safe-area-inset-top) + 3.75rem);
+}
+
+@media (min-width: 1024px) {
+  .note-toolbar {
+    top: 0;
+  }
+}
+
+.note-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--subText);
+  pointer-events: none;
+}
+
+.note-editor p {
+  margin: 0.25rem 0;
+}
+
+.note-editor ul,
+.note-editor ol {
+  margin: 0.25rem 0;
+  padding-left: 1.5rem;
+}
+
+.note-editor ul {
+  list-style: disc;
+}
+
+.note-editor ol {
+  list-style: decimal;
+}
+
+.note-editor li {
+  margin: 0.125rem 0;
+}
+
 /* Gradient text utility */
 .gradient-text {
   background: linear-gradient(to bottom, var(--primary), var(--secondary));

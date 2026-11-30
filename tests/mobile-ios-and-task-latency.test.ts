@@ -149,6 +149,9 @@ describe("navegação mobile e layout iOS", () => {
     assert.match(header, /title: "Minhas Tarefas"/);
     assert.match(header, /title: "Meu Backlog"/);
     assert.match(header, /title: "Anotações"/);
+    assert.match(header, /title: "Nova anotação"/);
+    assert.match(header, /title: "Editar anotação"/);
+    assert.match(header, /dynamicPageHeaders/);
     assert.match(header, /subtitle: "Ideias e lembretes em um só lugar"/);
     assert.match(header, /title: "Conquistas"/);
     assert.match(header, /title: "Loja"/);
@@ -230,42 +233,66 @@ describe("navegação mobile e layout iOS", () => {
 });
 
 describe("página de anotações", () => {
-  it("protege a rota canônica e redireciona o alias", () => {
+  it("protege a rota canônica, o editor e redireciona o alias", () => {
     const page = readSource("src/app/notes/page.tsx");
     const alias = readSource("src/app/anotacoes/page.tsx");
+    const newPage = readSource("src/app/notes/new/page.tsx");
+    const editPage = readSource("src/app/notes/[id]/page.tsx");
 
     assert.match(page, /getServerSession\(authOptions\)/);
     assert.match(page, /redirect\("\/login"\)/);
     assert.match(page, /prisma\.note\.findMany/);
     assert.match(page, /orderBy: \[\{ pinned: "desc" \}, \{ updatedAt: "desc" \}\]/);
     assert.match(alias, /redirect\("\/notes"\)/);
+
+    for (const editorPage of [newPage, editPage]) {
+      assert.match(editorPage, /getServerSession\(authOptions\)/);
+      assert.match(editorPage, /redirect\("\/login"\)/);
+      assert.match(editorPage, /NotesEditorPage/);
+    }
+
+    assert.match(editPage, /params: Promise<\{ id: string \}>/);
+    assert.match(editPage, /await params/);
+    assert.match(editPage, /isValidNoteId\(id\)/);
+    assert.match(editPage, /notFound\(\)/);
+    assert.match(editPage, /where: \{ id, userId: usuario\.id_usuario \}/);
   });
 
   it("usa trava de envio, pin otimista e ConfirmModal para exclusão", () => {
     const client = readSource("src/app/notes/_components/NotesPageClient.tsx");
-    const editor = readSource("src/app/notes/_components/NoteEditorModal.tsx");
+    const editor = readSource("src/app/notes/_components/NotesEditorPage.tsx");
 
     assert.match(client, /noteMatchesSearch\(note, searchTerm\)/);
     assert.match(client, /toggleNotePin\(notes, note\.id, !note\.pinned\)/);
     assert.match(client, /setNotes\(previousNotes\)/);
     assert.match(client, /<ConfirmModal/);
     assert.match(client, /loading=\{isDeleting\}/);
+    assert.match(client, /href="\/notes\/new"/);
+    assert.doesNotMatch(client, /NoteEditorModal/);
     assert.match(editor, /submitLockRef = useRef\(false\)/);
-    assert.match(editor, /if \(!title\.trim\(\) \|\| submitLockRef\.current\) return/);
+    assert.match(editor, /if \(submitLockRef\.current\) return/);
     assert.match(editor, /disabled=\{isSubmitting\}/);
+    assert.match(editor, /<ConfirmModal/);
+    assert.match(editor, /router\.push\("\/notes"\)/);
   });
 
   it("aplica contraste validado e layout seguro para mobile iOS", () => {
     const card = readSource("src/app/notes/_components/NoteCard.tsx");
-    const editor = readSource("src/app/notes/_components/NoteEditorModal.tsx");
+    const editor = readSource("src/app/notes/_components/NotesEditorPage.tsx");
+    const toolbar = readSource("src/app/notes/_components/NoteToolbar.tsx");
     const lib = readSource("src/lib/notes.ts");
+    const css = readSource("src/app/globals.css");
 
     assert.match(lib, /mixPercent: 16/);
     assert.match(card, /getNoteColorBackground\(note\.color\)/);
+    assert.match(card, /stripHtml\(note\.content\)/);
     assert.match(editor, /getNoteColorBackground\(preset\.value\)/);
-    assert.match(editor, /max-h-\[90dvh\][^"]*overflow-y-auto overscroll-contain/);
-    assert.match(editor, /safe-area-inset-top/);
-    assert.match(editor, /safe-area-inset-bottom/);
+    assert.match(editor, /note-editor/);
     assert.match(editor, /text-base/);
+    assert.match(editor, /safe-area-inset-bottom/);
+    assert.match(toolbar, /sticky top-0 z-10/);
+    assert.match(toolbar, /role="toolbar"/);
+    assert.match(css, /\.note-toolbar\s*\{/);
   });
 });
+
