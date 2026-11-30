@@ -166,6 +166,10 @@ describe("Contrato e migration do horário de prazo", () => {
       path.join(root, "src/app/api/todos/route.ts"),
       "utf8",
     );
+    const cronRoute = fs.readFileSync(
+      path.join(root, "src/app/api/cron/notifications/route.ts"),
+      "utf8",
+    );
 
     assert.match(schema, /horaVencimento\s+String\?\s+@map\("hora_vencimento"\)/);
     assert.match(migration, /ADD COLUMN IF NOT EXISTS hora_vencimento TEXT/);
@@ -173,6 +177,15 @@ describe("Contrato e migration do horário de prazo", () => {
     assert.match(route, /dueTime:\s*t\.horaVencimento/);
     assert.match(route, /horaVencimento:\s*normalizedDueTime/);
     assert.match(route, /dueDate:\s*tarefa\.data_prazo\?\.toISOString\(\)\.slice\(0, 10\)/);
+    assert.match(cronRoute, /horaVencimento: true/);
+    assert.match(cronRoute, /timezone: true/);
+    assert.match(cronRoute, /isTaskDeadlineReminderDue\(/);
+    assert.match(cronRoute, /getTaskDeadlineReferenceKey\(/);
+    assert.match(cronRoute, /handleTaskDeadlines\(now\)/);
+    assert.match(
+      cronRoute,
+      /deadlineKey !== todayKey && deadlineKey !== tomorrowKey/,
+    );
   });
 });
 

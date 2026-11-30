@@ -4,16 +4,21 @@ import webpush from "web-push";
 import { syncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
 import { runStreakProtection } from "@/lib/streak-utils";
+import {
+  addDaysToDateKey,
+  getTaskDeadlineReferenceKey,
+  isTaskDeadlineReminderDue,
+  resolveTaskTimeZone,
+} from "@/lib/task-due-time";
 
 export const runtime = "nodejs";
 
 const AGENDA_LOOKAHEAD_MINUTES = 10;
 const INACTIVITY_HOURS = 48;
 
-function getBrasiliaDate() {
-  const agora = new Date();
+function getBrasiliaDate(now = new Date()) {
   return new Date(
-    agora.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
+    now.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
   );
 }
 
@@ -183,16 +188,17 @@ async function handleAgendaReminders(now: Date) {
 }
 
 async function handleTaskDeadlines(now: Date) {
-  const todayKey = getDateKey(now);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
+  const brasiliaNow = getBrasiliaDate(now);
+  const todayKey = getDateKey(brasiliaNow);
+  const tomorrowKey = addDaysToDateKey(todayKey, 1);
+  const yesterdayKey = addDaysToDateKey(todayKey, -1);
 
   const tasks = await prisma.tarefa.findMany({
     where: {
       estado_tarefa: { not: "Finalizada" },
       data_prazo: {
-        gte: new Date(`${todayKey}T00:00:00.000Z`),
-        lte: new Date(`${getDateKey(tomorrow)}T23:59:59.999Z`),
+        gte: new Date(`${yesterdayKey}T00:00:00.000Z`),
+        lte: new Date(`${tomorrowKey}T23:59:59.999Z`),
       },
       usuario: {
         pushSubscription: { not: null },
@@ -205,10 +211,12 @@ async function handleTaskDeadlines(now: Date) {
       id_tarefa: true,
       titulo: true,
       data_prazo: true,
+      horaVencimento: true,
       usuario: {
         select: {
           id_usuario: true,
           pushSubscription: true,
+          timezone: true,
         },
       },
     },
@@ -220,13 +228,34 @@ async function handleTaskDeadlines(now: Date) {
     if (!task.usuario.pushSubscription || !task.data_prazo) continue;
 
     const deadlineKey = task.data_prazo.toISOString().split("T")[0];
+    const dueTime = task.horaVencimento;
+
+    if (dueTime) {
+      const isDue = isTaskDeadlineReminderDue({
+        dueDate: deadlineKey,
+        dueTime,
+        now,
+        timeZone: resolveTaskTimeZone(task.usuario.timezone),
+      });
+
+      if (!isDue) continue;
+    } else if (deadlineKey !== todayKey && deadlineKey !== tomorrowKey) {
+      continue;
+    }
+
     const didSend = await sendOnce({
       userId: task.usuario.id_usuario,
       subscription: task.usuario.pushSubscription,
       type: "TASK_DEADLINE",
-      referenceKey: `${deadlineKey}:${task.id_tarefa}`,
+      referenceKey: getTaskDeadlineReferenceKey({
+        taskId: task.id_tarefa,
+        dueDate: deadlineKey,
+        dueTime,
+      }),
       title: "Prazo chegando",
-      body: `${task.titulo} vence em breve.`,
+      body: dueTime
+        ? `${task.titulo} vence às ${dueTime}.`
+        : `${task.titulo} vence em breve.`,
       url: "/tasks",
     });
 
@@ -422,18 +451,19 @@ async function runNotificationCron(req: Request) {
     vapidConfig.privateKey,
   );
 
-  const now = getBrasiliaDate();
+  const now = new Date();
+  const brasiliaNow = getBrasiliaDate(now);
   const [agendaSent, deadlineSent, inactivitySent, streakProtection] =
     await Promise.all([
-      handleAgendaReminders(now),
+      handleAgendaReminders(brasiliaNow),
       handleTaskDeadlines(now),
-      handleInactivityAlerts(now),
-      handleStreakProtection(now),
+      handleInactivityAlerts(brasiliaNow),
+      handleStreakProtection(brasiliaNow),
     ]);
 
   return NextResponse.json({
     success: true,
-    checkedAt: `${getDateKey(now)} ${getTimeKey(now)}`,
+    checkedAt: `${getDateKey(brasiliaNow)} ${getTimeKey(brasiliaNow)}`,
     sent: {
       agendaReminders: agendaSent,
       taskDeadlines: deadlineSent,
