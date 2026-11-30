@@ -1,9 +1,18 @@
-export type ThemeId = "default" | "dracula" | "emerald" | "cyberpunk" | "gold";
+export type ThemeId =
+  | "default"
+  | "dracula"
+  | "emerald"
+  | "aurora"
+  | "cyberpunk"
+  | "nebula"
+  | "gold"
+  | "eclipse";
 
 export type ThemeCatalogEntry = {
   id: ThemeId;
   name: string;
   requiredLevel: number;
+  secret?: boolean;
 };
 
 export type ThemeAccess = {
@@ -15,8 +24,11 @@ export const THEME_CATALOG: readonly ThemeCatalogEntry[] = [
   { id: "default", name: "Padrão", requiredLevel: 1 },
   { id: "dracula", name: "Drácula", requiredLevel: 3 },
   { id: "emerald", name: "Esmeralda", requiredLevel: 5 },
+  { id: "aurora", name: "Aurora Boreal", requiredLevel: 6 },
   { id: "cyberpunk", name: "Cyberpunk", requiredLevel: 8 },
+  { id: "nebula", name: "Nebulosa", requiredLevel: 10 },
   { id: "gold", name: "Dourado", requiredLevel: 12 },
+  { id: "eclipse", name: "Eclipse Solar", requiredLevel: 15, secret: true },
 ];
 
 const THEME_BY_ID = new Map<string, ThemeCatalogEntry>(
@@ -28,6 +40,13 @@ export function isThemeUnlocked(themeId: string, access: ThemeAccess): boolean {
   if (!theme) return false;
 
   return access.level >= theme.requiredLevel || access.unlockedThemes.includes(theme.id);
+}
+
+export function canPreviewTheme(themeId: string, access: ThemeAccess): boolean {
+  const theme = THEME_BY_ID.get(themeId);
+  if (!theme) return false;
+
+  return !theme.secret || isThemeUnlocked(themeId, access);
 }
 
 export function getNewlyUnlockedThemes(

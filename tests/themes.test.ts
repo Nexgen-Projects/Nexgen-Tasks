@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  canPreviewTheme,
   getNewlyUnlockedThemes,
   isThemeUnlocked,
   THEME_CATALOG,
@@ -39,13 +40,16 @@ function readCssVariable(block: string, name: string) {
 }
 
 describe("catálogo de temas", () => {
-  it("contém os cinco temas com os níveis aprovados", () => {
+  it("contém os oito temas com os níveis aprovados", () => {
     assert.deepEqual(THEME_CATALOG, [
       { id: "default", name: "Padrão", requiredLevel: 1 },
       { id: "dracula", name: "Drácula", requiredLevel: 3 },
       { id: "emerald", name: "Esmeralda", requiredLevel: 5 },
+      { id: "aurora", name: "Aurora Boreal", requiredLevel: 6 },
       { id: "cyberpunk", name: "Cyberpunk", requiredLevel: 8 },
+      { id: "nebula", name: "Nebulosa", requiredLevel: 10 },
       { id: "gold", name: "Dourado", requiredLevel: 12 },
+      { id: "eclipse", name: "Eclipse Solar", requiredLevel: 15, secret: true },
     ]);
   });
 });
@@ -56,10 +60,16 @@ describe("isThemeUnlocked", () => {
     assert.equal(isThemeUnlocked("dracula", { level: 3, unlockedThemes: [] }), true);
     assert.equal(isThemeUnlocked("emerald", { level: 4, unlockedThemes: [] }), false);
     assert.equal(isThemeUnlocked("emerald", { level: 5, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("aurora", { level: 5, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("aurora", { level: 6, unlockedThemes: [] }), true);
     assert.equal(isThemeUnlocked("cyberpunk", { level: 7, unlockedThemes: [] }), false);
     assert.equal(isThemeUnlocked("cyberpunk", { level: 8, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("nebula", { level: 9, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("nebula", { level: 10, unlockedThemes: [] }), true);
     assert.equal(isThemeUnlocked("gold", { level: 11, unlockedThemes: [] }), false);
     assert.equal(isThemeUnlocked("gold", { level: 12, unlockedThemes: [] }), true);
+    assert.equal(isThemeUnlocked("eclipse", { level: 14, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("eclipse", { level: 15, unlockedThemes: [] }), true);
   });
 
   it("mantém temas comprados antes da mudança mesmo abaixo do nível exigido", () => {
@@ -71,11 +81,49 @@ describe("isThemeUnlocked", () => {
       isThemeUnlocked("gold", { level: 2, unlockedThemes: ["gold"] }),
       true,
     );
+    assert.equal(
+      isThemeUnlocked("eclipse", { level: 2, unlockedThemes: ["eclipse"] }),
+      true,
+    );
   });
 
   it("recusa temas inexistentes no catálogo", () => {
     assert.equal(
       isThemeUnlocked("tema-inexistente", { level: 99, unlockedThemes: [] }),
+      false,
+    );
+  });
+});
+
+describe("canPreviewTheme", () => {
+  it("mantém preview disponível para temas não secretos bloqueados", () => {
+    assert.equal(
+      canPreviewTheme("dracula", { level: 1, unlockedThemes: [] }),
+      true,
+    );
+  });
+
+  it("bloqueia preview do Eclipse enquanto ele está bloqueado", () => {
+    assert.equal(
+      canPreviewTheme("eclipse", { level: 14, unlockedThemes: [] }),
+      false,
+    );
+  });
+
+  it("libera preview do Eclipse por nível ou acesso legado", () => {
+    assert.equal(
+      canPreviewTheme("eclipse", { level: 15, unlockedThemes: [] }),
+      true,
+    );
+    assert.equal(
+      canPreviewTheme("eclipse", { level: 2, unlockedThemes: ["eclipse"] }),
+      true,
+    );
+  });
+
+  it("recusa preview de tema inexistente", () => {
+    assert.equal(
+      canPreviewTheme("tema-inexistente", { level: 99, unlockedThemes: [] }),
       false,
     );
   });
@@ -89,7 +137,7 @@ describe("getNewlyUnlockedThemes", () => {
     );
     assert.deepEqual(
       getNewlyUnlockedThemes(4, 8, []).map((theme) => theme.id),
-      ["emerald", "cyberpunk"],
+      ["emerald", "aurora", "cyberpunk"],
     );
   });
 
@@ -98,7 +146,23 @@ describe("getNewlyUnlockedThemes", () => {
       getNewlyUnlockedThemes(2, 8, ["dracula", "cyberpunk"]).map(
         (theme) => theme.id,
       ),
-      ["emerald"],
+      ["emerald", "aurora"],
+    );
+  });
+
+  it("revela o Eclipse Solar ao atingir o nível 15", () => {
+    const themes = getNewlyUnlockedThemes(14, 15, []);
+    assert.deepEqual(themes, [
+      { id: "eclipse", name: "Eclipse Solar", requiredLevel: 15, secret: true },
+    ]);
+  });
+
+  it("retorna os novos temas em ordem de nível em uma progressão ampla", () => {
+    assert.deepEqual(
+      getNewlyUnlockedThemes(5, 15, ["cyberpunk", "gold"]).map(
+        (theme) => theme.id,
+      ),
+      ["aurora", "nebula", "eclipse"],
     );
   });
 

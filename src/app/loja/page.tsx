@@ -7,10 +7,12 @@ import {
   Eye,
   Lock,
   Menu,
+  MoonStar,
   Shield,
   Snowflake,
   Sparkles,
   Star,
+  Sun,
   User,
   X,
 } from "lucide-react";
@@ -760,10 +762,20 @@ const themeDetails = {
       "Muda o destaque do app para verde neon com uma sensação de foco e energia.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
+  aurora: {
+    description:
+      "Tons azul-petróleo com ciano glacial e verde-menta luminoso.",
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
   cyberpunk: {
     description:
       "Paleta rosa e roxo neon dramática para uma interface premium e futurista.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+  nebula: {
+    description:
+      "Um céu índigo cósmico com estrelas, violeta e magenta celeste.",
+    icon: <MoonStar className="h-6 w-6" aria-hidden />,
   },
   dracula: {
     description:
@@ -774,6 +786,11 @@ const themeDetails = {
     description:
       "Uma paleta obsidiana com detalhes dourados para um visual sofisticado.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+  eclipse: {
+    description:
+      "Uma paleta de obsidiana quente com laranja incandescente e âmbar solar.",
+    icon: <Sun className="h-6 w-6" aria-hidden />,
   },
 };
 
