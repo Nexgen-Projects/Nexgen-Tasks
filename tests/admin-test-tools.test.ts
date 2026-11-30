@@ -280,6 +280,17 @@ describe("interface das ferramentas admin", () => {
     assert.match(settings, /<AdminTestTools isAdminMode=\{isAdminMode\} \/>/);
   });
 
+  it("aplica o tema equipado imediatamente no cliente", () => {
+    const source = readSource("src/components/AdminTestTools.tsx");
+
+    assert.match(source, /import \{ useTheme \} from "next-themes"/);
+    assert.match(source, /const \{ resolvedTheme, setTheme \} = useTheme\(\)/);
+    assert.match(source, /action === "equip-theme"/);
+    assert.match(source, /data\.state\?\.currentTheme/);
+    assert.match(source, /resolvedTheme === "dark"/);
+    assert.match(source, /setTheme\(/);
+  });
+
   it("não usa emojis nem acesso direto ao banco no cliente", () => {
     const source = readSource("src/components/AdminTestTools.tsx");
 

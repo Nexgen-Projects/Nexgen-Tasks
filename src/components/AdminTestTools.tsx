@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import {
   Bot,
   CalendarDays,
@@ -141,6 +142,7 @@ export default function AdminTestTools({
   const [dayType, setDayType] = useState("real");
   const [achievementCode, setAchievementCode] = useState("");
   const [themeId, setThemeId] = useState("");
+  const { resolvedTheme, setTheme } = useTheme();
 
   useEffect(() => {
     function handleAdminModeChange() {
@@ -239,6 +241,19 @@ export default function AdminTestTools({
       setCatalog((current) =>
         current ? { ...current, state: data.state } : current,
       );
+
+      if (action === "equip-theme") {
+        const currentTheme = data.state?.currentTheme;
+        if (typeof currentTheme === "string") {
+          setTheme(
+            currentTheme === "default"
+              ? resolvedTheme === "dark"
+                ? "dark"
+                : "default"
+              : currentTheme,
+          );
+        }
+      }
 
       if (data.applied === false) {
         toast.info("Ação já aplicada anteriormente ou sem alterações.");

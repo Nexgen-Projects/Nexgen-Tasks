@@ -194,6 +194,7 @@ describe("contraste dos novos temas", () => {
       );
       const block = readThemeBlock(css, themeId);
       const background = readCssVariable(block, "background");
+      const background2 = readCssVariable(block, "background-2");
       const card = readCssVariable(block, "bgcard");
       const subbackground = readCssVariable(block, "subbackground");
       const text = readCssVariable(block, "text");
@@ -203,7 +204,7 @@ describe("contraste dos novos temas", () => {
       const button = readCssVariable(block, "button");
 
       for (const foreground of [text, subText, primary, secondary]) {
-        for (const surface of [background, card, subbackground]) {
+        for (const surface of [background, background2, card, subbackground]) {
           assert.ok(
             contrastRatio(foreground, surface) >= 4.5,
             `${foreground} sobre ${surface} precisa de pelo menos 4,5:1`,
@@ -272,6 +273,20 @@ describe("tokens refinados", () => {
     assert.equal(readCssVariable(block, "secondary"), "#eab308");
     assert.equal(readCssVariable(block, "button"), "#7c4a03");
   });
+
+  it("mantém a paleta cósmica e o botão AAA do Eclipse Solar", () => {
+    const block = readThemeBlock(css, "eclipse");
+
+    assert.equal(readCssVariable(block, "background"), "#060609");
+    assert.equal(readCssVariable(block, "background-2"), "#0c0c12");
+    assert.equal(readCssVariable(block, "bgcard"), "#111118");
+    assert.equal(readCssVariable(block, "subbackground"), "#1a1a24");
+    assert.equal(readCssVariable(block, "text"), "#fafafa");
+    assert.equal(readCssVariable(block, "subText"), "#cbd5e1");
+    assert.equal(readCssVariable(block, "primary"), "#fbbf24");
+    assert.equal(readCssVariable(block, "secondary"), "#f97316");
+    assert.equal(readCssVariable(block, "button"), "#9a3412");
+  });
 });
 
 describe("efeito visual da Nebulosa", () => {
@@ -283,11 +298,30 @@ describe("efeito visual da Nebulosa", () => {
     const block = readThemeBlock(css, "nebula");
 
     assert.match(block, /\[data-theme="nebula"\] body/);
+    assert.match(block, /\[data-theme="nebula"\] \.min-h-screen/);
     assert.match(block, /\.theme-nebula/);
     assert.match(block, /radial-gradient/);
     assert.match(block, /background-size:\s*180px 180px, 240px 240px, 320px 320px/);
     assert.match(block, /background-repeat:\s*repeat/);
     assert.doesNotMatch(block, /animation:/);
+  });
+});
+
+describe("efeito visual do Eclipse Solar", () => {
+  it("aplica um halo de corona suave no tema, no preview e nas páginas internas", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const block = readThemeBlock(css, "eclipse");
+
+    assert.match(block, /\[data-theme="eclipse"\] body/);
+    assert.match(block, /\[data-theme="eclipse"\] \.min-h-screen/);
+    assert.match(block, /\.theme-eclipse/);
+    assert.match(block, /radial-gradient/);
+    assert.match(block, /rgba\(251, 191, 36, 0\.26\)/);
+    assert.match(block, /rgba\(249, 115, 22, 0\.12\)/);
+    assert.match(block, /background-repeat:\s*no-repeat/);
   });
 });
 

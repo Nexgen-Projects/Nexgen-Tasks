@@ -144,6 +144,7 @@
 }
 
 [data-theme="nebula"] body,
+[data-theme="nebula"] .min-h-screen,
 .theme-nebula {
   background-color: var(--background);
   background-image:
@@ -204,26 +205,45 @@
 
 [data-theme="eclipse"],
 .theme-eclipse {
-  --primary: #fb923c;
-  --secondary: #fbbf24;
-  --background: #160b07;
-  --background-2: #201007;
-  --subbackground: #2d170d;
-  --bgcard: #1d100a;
-  --text: #fff4e6;
-  --subText: #e6b98a;
-  --button: #7c2d12;
+  --primary: #fbbf24;
+  --secondary: #f97316;
+  --background: #060609;
+  --background-2: #0c0c12;
+  --subbackground: #1a1a24;
+  --bgcard: #111118;
+  --text: #fafafa;
+  --subText: #cbd5e1;
+  --button: #9a3412;
   --buttonRed: #fb7185;
   --buttonRedText: #000000;
   --taskcompleted: #431407;
-  --foreground: #fff4e6;
-  --heatmap-0: #2d170d;
+  --foreground: #fafafa;
+  --heatmap-0: #1a1a24;
   --heatmap-1: #7c2d12;
   --heatmap-2: #c2410c;
   --heatmap-3: #f97316;
   --heatmap-4: #fbbf24;
-  --heatmap-border: rgba(255, 244, 230, 0.08);
+  --heatmap-border: rgba(250, 250, 250, 0.08);
   --heatmap-protected: #38bdf8;
+}
+
+[data-theme="eclipse"] body,
+[data-theme="eclipse"] .min-h-screen,
+.theme-eclipse {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse 80% 500px at 50% -120px,
+      rgba(251, 191, 36, 0.26) 0%,
+      rgba(249, 115, 22, 0.12) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 120% 700px at 50% -220px,
+      rgba(249, 115, 22, 0.06) 0%,
+      transparent 70%
+    );
+  background-repeat: no-repeat;
 }
 
 [data-theme="gold"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
