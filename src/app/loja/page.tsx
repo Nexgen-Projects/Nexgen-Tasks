@@ -7,10 +7,12 @@ import {
   Eye,
   Lock,
   Menu,
+  MoonStar,
   Shield,
   Snowflake,
   Sparkles,
   Star,
+  Sun,
   User,
   X,
 } from "lucide-react";
@@ -30,6 +32,7 @@ import {
 } from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
 import {
+  canPreviewTheme,
   isThemeUnlocked,
   THEME_CATALOG,
   type ThemeCatalogEntry,
@@ -180,7 +183,11 @@ export default function LojaPage() {
     );
   }, [state.streakFrozenUntil]);
 
-  const previewThemeClass = previewTheme ? `theme-${previewTheme}` : "";
+  const activePreviewTheme =
+    previewTheme && canPreviewTheme(previewTheme, state) ? previewTheme : null;
+  const previewThemeClass = activePreviewTheme
+    ? `theme-${activePreviewTheme}`
+    : "";
 
   async function handleBuyShield() {
     if (!state.isAdmin && state.coins < SHOP_ITEM_COST) {
@@ -345,7 +352,7 @@ export default function LojaPage() {
                   Preview
                 </p>
                 <h3 className="mt-2 text-xl font-bold text-(--text)">
-                  {themeLabel(previewTheme)}
+                  {themeLabel(activePreviewTheme)}
                 </h3>
               </div>
               <button
@@ -647,7 +654,7 @@ export default function LojaPage() {
                     ? "Processando..."
                     : state.isAdmin
                       ? "Resgatar (Admin)"
-                      : "Comprar (150 moedas)"}
+                      : "Comprar por 150 moedas"}
                 </button>
               </div>
             </article>
@@ -666,6 +673,8 @@ export default function LojaPage() {
               const active =
                 state.currentTheme === theme.id ||
                 (!state.currentTheme && theme.id === "default");
+              const secretLocked = Boolean(theme.secret && !unlocked);
+              const previewAvailable = canPreviewTheme(theme.id, state);
               const levelsRemaining = Math.max(
                 0,
                 theme.requiredLevel - state.level,
@@ -681,7 +690,11 @@ export default function LojaPage() {
                       <div
                         className={`rounded-2xl p-3 ${active ? "bg-(--primary)/20 text-(--primary)" : "bg-(--subbackground) text-(--subText)"}`}
                       >
-                        {theme.icon}
+                        {secretLocked ? (
+                          <Lock className="h-6 w-6" aria-hidden />
+                        ) : (
+                          theme.icon
+                        )}
                       </div>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] ${active ? "bg-(--primary)/20 text-(--primary)" : unlocked ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"}`}
@@ -693,14 +706,18 @@ export default function LojaPage() {
                           ? "Ativo"
                           : unlocked
                             ? "Desbloqueado"
-                            : "Bloqueado"}
+                            : secretLocked
+                              ? "SECRETO"
+                              : "Bloqueado"}
                       </span>
                     </div>
                     <h3 className="mt-4 text-xl font-bold text-(--text)">
-                      {theme.name}
+                      {secretLocked ? "???" : theme.name}
                     </h3>
                     <p className="mt-2 text-sm leading-6 text-(--subText)">
-                      {theme.description}
+                      {secretLocked
+                        ? "Tema secreto — desbloqueie para revelar."
+                        : theme.description}
                     </p>
                   </div>
                   <div className="mt-4">
@@ -716,10 +733,20 @@ export default function LojaPage() {
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setPreviewTheme(theme.id)}
-                        className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground)"
+                        onClick={() => {
+                          if (canPreviewTheme(theme.id, state)) {
+                            setPreviewTheme(theme.id);
+                          }
+                        }}
+                        disabled={!previewAvailable}
+                        className="inline-flex items-center gap-2 rounded-full border border-(--subbackground) px-3 py-2 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground) disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Eye className="h-4 w-4" aria-hidden /> Visualizar
+                        {previewAvailable ? (
+                          <Eye className="h-4 w-4" aria-hidden />
+                        ) : (
+                          <Lock className="h-4 w-4" aria-hidden />
+                        )}{" "}
+                        {previewAvailable ? "Visualizar" : "Preview bloqueado"}
                       </button>
                       <button
                         type="button"
@@ -760,10 +787,20 @@ const themeDetails = {
       "Muda o destaque do app para verde neon com uma sensação de foco e energia.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
   },
+  aurora: {
+    description:
+      "Tons azul-petróleo com ciano glacial e verde-menta luminoso.",
+    icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
   cyberpunk: {
     description:
       "Paleta rosa e roxo neon dramática para uma interface premium e futurista.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+  nebula: {
+    description:
+      "Um céu índigo cósmico com estrelas, violeta e magenta celeste.",
+    icon: <MoonStar className="h-6 w-6" aria-hidden />,
   },
   dracula: {
     description:
@@ -774,6 +811,11 @@ const themeDetails = {
     description:
       "Uma paleta obsidiana com detalhes dourados para um visual sofisticado.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+  eclipse: {
+    description:
+      "Uma paleta de obsidiana quente com laranja incandescente e âmbar solar.",
+    icon: <Sun className="h-6 w-6" aria-hidden />,
   },
 };
 
