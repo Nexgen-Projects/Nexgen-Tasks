@@ -2,6 +2,11 @@ import type { UnlockedAchievement } from "./achievements-catalog";
 import type { AchievementSyncResult } from "./achievements-engine";
 import type { GamificationStats } from "./gamification";
 import type { ThemeCatalogEntry } from "./themes";
+import {
+  normalizeDueDateInput,
+  normalizeDueTimeInput,
+  TodoDueValidationError,
+} from "./task-due-time.ts";
 
 export type TodoUpdateInput = {
   id: number;
@@ -10,6 +15,7 @@ export type TodoUpdateInput = {
   description?: string | null;
   priority?: string;
   dueDate?: string | null;
+  dueTime?: string | null;
 };
 
 export type TodoTaskFieldsUpdate = {
@@ -19,6 +25,7 @@ export type TodoTaskFieldsUpdate = {
   descricao?: string | null;
   prioridade?: string;
   data_prazo?: Date | null;
+  horaVencimento?: string | null;
 };
 
 export type TaskCompletionRewardOutcome = {
@@ -32,7 +39,11 @@ export type TaskCompletionTxAdapter = {
   findTaskForUpdate: (
     userId: number,
     taskId: number,
-  ) => Promise<{ estado_tarefa: string; rewardedAt: Date | null } | null>;
+  ) => Promise<{
+    estado_tarefa: string;
+    rewardedAt: Date | null;
+    dataPrazo: Date | null;
+  } | null>;
   updateTaskFields: (
     userId: number,
     taskId: number,
@@ -106,8 +117,30 @@ export async function executeTodoUpdateWithStore(
     if (input.title !== undefined) updateData.titulo = input.title;
     if (input.description !== undefined) updateData.descricao = input.description;
     if (input.priority !== undefined) updateData.prioridade = input.priority;
-    if (input.dueDate !== undefined) {
-      updateData.data_prazo = input.dueDate ? new Date(input.dueDate) : null;
+
+    const normalizedDueDate = normalizeDueDateInput(input.dueDate);
+    const normalizedDueTime = normalizeDueTimeInput(input.dueTime);
+
+    if (normalizedDueDate !== undefined) {
+      updateData.data_prazo = normalizedDueDate;
+      if (normalizedDueDate === null) {
+        updateData.horaVencimento = null;
+      }
+    }
+
+    if (normalizedDueTime !== undefined) {
+      const effectiveDueDate =
+        normalizedDueDate !== undefined
+          ? normalizedDueDate
+          : existingTask.dataPrazo;
+
+      if (normalizedDueTime !== null && !effectiveDueDate) {
+        throw new TodoDueValidationError(
+          "Informe também a data do prazo",
+        );
+      }
+
+      updateData.horaVencimento = normalizedDueTime;
     }
 
     const justTransitionedToCompleted =

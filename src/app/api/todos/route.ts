@@ -8,6 +8,11 @@ import {
 import { executeTodoUpdateWithStore } from "@/lib/task-reward-engine";
 import { prisma } from "@/lib/prisma";
 import { getUsuarioId } from "@/lib/usuario";
+import {
+  normalizeDueDateInput,
+  normalizeDueTimeInput,
+  TodoDueValidationError,
+} from "@/lib/task-due-time";
 
 export async function GET() {
   const id_usuario = await getUsuarioId();
@@ -27,6 +32,7 @@ export async function GET() {
     completed: t.estado_tarefa === "Finalizada",
     priority: t.prioridade,
     dueDate: t.data_prazo ? t.data_prazo.toISOString().split("T")[0] : null,
+    dueTime: t.horaVencimento,
     order: t.ordem,
     createdAt: t.createdAt ? t.createdAt.toISOString() : "",
   }));
@@ -40,11 +46,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const { title, description, priority, dueDate } = await req.json();
+  const { title, description, priority, dueDate, dueTime } = await req.json();
 
   if (!title?.trim()) {
     return NextResponse.json(
       { error: "Título é obrigatório" },
+      { status: 400 },
+    );
+  }
+
+  let normalizedDueDate: Date | null | undefined;
+  let normalizedDueTime: string | null | undefined;
+
+  try {
+    normalizedDueDate = normalizeDueDateInput(dueDate);
+    normalizedDueTime = normalizeDueTimeInput(dueTime);
+  } catch (error) {
+    if (error instanceof TodoDueValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+
+  if (normalizedDueTime && !normalizedDueDate) {
+    return NextResponse.json(
+      { error: "Informe também a data do prazo" },
       { status: 400 },
     );
   }
@@ -60,7 +86,8 @@ export async function POST(req: Request) {
       titulo: title,
       descricao: description || null,
       prioridade: priority || "Normal",
-      data_prazo: dueDate ? new Date(dueDate) : null,
+      data_prazo: normalizedDueDate ?? null,
+      horaVencimento: normalizedDueTime ?? null,
       estado_tarefa: "Pendente",
       ordem: nextOrdem,
       id_usuario,
@@ -81,7 +108,8 @@ export async function POST(req: Request) {
       description: tarefa.descricao,
       completed: false,
       priority: tarefa.prioridade,
-      dueDate: tarefa.data_prazo?.toISOString() ?? null,
+      dueDate: tarefa.data_prazo?.toISOString().slice(0, 10) ?? null,
+      dueTime: tarefa.horaVencimento,
       order: tarefa.ordem,
       unlockedAchievements,
       newlyUnlockedThemes,
@@ -96,7 +124,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const { id, completed, title, description, priority, dueDate } =
+  const { id, completed, title, description, priority, dueDate, dueTime } =
     await req.json();
 
   if (!id) {
@@ -115,9 +143,13 @@ export async function PUT(req: Request) {
           fn({
             findTaskForUpdate: async (uid, tid) => {
               const rows = await tx.$queryRaw<
-                Array<{ estado_tarefa: string; rewarded_at: Date | null }>
+                Array<{
+                  estado_tarefa: string;
+                  rewarded_at: Date | null;
+                  data_prazo: Date | null;
+                }>
               >`
-                SELECT "estado_tarefa", "rewarded_at"
+                SELECT "estado_tarefa", "rewarded_at", "data_prazo"
                 FROM "tarefa"
                 WHERE "id_tarefa" = ${tid}
                   AND "id_usuario" = ${uid}
@@ -127,6 +159,7 @@ export async function PUT(req: Request) {
                 ? {
                     estado_tarefa: rows[0].estado_tarefa,
                     rewardedAt: rows[0].rewarded_at,
+                    dataPrazo: rows[0].data_prazo,
                   }
                 : null;
             },
@@ -197,8 +230,20 @@ export async function PUT(req: Request) {
         ),
     },
     id_usuario,
-    { id: taskId, completed, title, description, priority, dueDate },
-  );
+    { id: taskId, completed, title, description, priority, dueDate, dueTime },
+  ).catch((error: unknown) => {
+    if (error instanceof TodoDueValidationError) {
+      return { validationError: error.message } as const;
+    }
+    throw error;
+  });
+
+  if ("validationError" in result) {
+    return NextResponse.json(
+      { error: result.validationError },
+      { status: 400 },
+    );
+  }
 
   if (!result.found) {
     return NextResponse.json(
