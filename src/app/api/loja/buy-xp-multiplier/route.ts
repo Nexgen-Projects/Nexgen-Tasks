@@ -1,7 +1,8 @@
 ﻿import { NextResponse } from "next/server";
+import { claimAdminOperationInTx } from "@/lib/admin-operation";
 import { syncAchievements } from "@/lib/achievements";
 import {
-  debitCoinsInTx,
+  debitCoinsInTxWithResult,
   InsufficientCoinsError,
   isValidUuid,
 } from "@/lib/coins";
@@ -58,22 +59,7 @@ export async function POST(req: Request) {
       }
 
       if (!isAdmin) {
-        const existingTx = await tx.coinTransaction.findUnique({
-          where: { idempotencyKey },
-          select: { id: true },
-        });
-        if (existingTx) {
-          return {
-            notFound: false as const,
-            levelTooLow: false as const,
-            coins: usuario.coins,
-            xpPoints: usuario.xpPoints,
-            level: usuario.level,
-            xpMultiplierExpiresAt: usuario.xpMultiplierExpiresAt,
-          };
-        }
-
-        const newBalance = await debitCoinsInTx(
+        const debit = await debitCoinsInTxWithResult(
           tx,
           id_usuario,
           cost,
@@ -84,6 +70,25 @@ export async function POST(req: Request) {
             description: "Compra: Multiplicador de recompensas",
           },
         );
+
+        if (!debit.applied) {
+          const fresh = await tx.usuario.findUnique({
+            where: { id_usuario },
+            select: {
+              coins: true,
+              xpPoints: true,
+              level: true,
+              xpMultiplierExpiresAt: true,
+            },
+          });
+          return fresh
+            ? {
+                notFound: false as const,
+                levelTooLow: false as const,
+                ...fresh,
+              }
+            : { notFound: true as const };
+        }
 
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         const updated = await tx.usuario.update({
@@ -98,10 +103,28 @@ export async function POST(req: Request) {
         return {
           notFound: false as const,
           levelTooLow: false as const,
-          coins: newBalance,
+          coins: debit.balance,
           xpPoints: updated.xpPoints,
           level: updated.level,
           xpMultiplierExpiresAt: updated.xpMultiplierExpiresAt,
+        };
+      }
+
+      const claimed = await claimAdminOperationInTx(
+        tx,
+        id_usuario,
+        purchaseUuid,
+        "shop-multiplier",
+        "Resgate admin: Multiplicador de recompensas",
+      );
+      if (!claimed) {
+        return {
+          notFound: false as const,
+          levelTooLow: false as const,
+          coins: usuario.coins,
+          xpPoints: usuario.xpPoints,
+          level: usuario.level,
+          xpMultiplierExpiresAt: usuario.xpMultiplierExpiresAt,
         };
       }
 

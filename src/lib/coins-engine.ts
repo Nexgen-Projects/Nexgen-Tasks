@@ -107,22 +107,27 @@ export async function creditCoinsInAdapter(
   return currentCoins;
 }
 
-export async function debitCoinsInAdapter(
+export type DebitCoinsResult = {
+  balance: number;
+  applied: boolean;
+};
+
+export async function debitCoinsInAdapterWithResult(
   adapter: CoinTxAdapter,
   userId: number,
   amount: number,
   idempotencyKey: string,
   opts?: CoinTransactionOpts & { type?: CoinDebitType },
-): Promise<number> {
+): Promise<DebitCoinsResult> {
   const currentCoins = await adapter.lockUserCoins(userId);
   if (currentCoins === null) {
     throw new Error("Usuário não encontrado");
   }
-  if (amount <= 0) return currentCoins;
+  if (amount <= 0) return { balance: currentCoins, applied: false };
 
   const alreadyProcessed = await adapter.hasTransactionByKey(idempotencyKey);
   if (alreadyProcessed) {
-    return currentCoins;
+    return { balance: currentCoins, applied: false };
   }
 
   if (currentCoins < amount) {
@@ -142,16 +147,33 @@ export async function debitCoinsInAdapter(
     idempotencyKey,
   });
 
-  if (inserted) {
-    await adapter.updateUserCoins(
-      userId,
-      newBalance,
-      txType === "purchase" ? amount : 0,
-    );
-    return newBalance;
+  if (!inserted) {
+    return { balance: currentCoins, applied: false };
   }
 
-  return currentCoins;
+  await adapter.updateUserCoins(
+    userId,
+    newBalance,
+    txType === "purchase" ? amount : 0,
+  );
+  return { balance: newBalance, applied: true };
+}
+
+export async function debitCoinsInAdapter(
+  adapter: CoinTxAdapter,
+  userId: number,
+  amount: number,
+  idempotencyKey: string,
+  opts?: CoinTransactionOpts & { type?: CoinDebitType },
+): Promise<number> {
+  const result = await debitCoinsInAdapterWithResult(
+    adapter,
+    userId,
+    amount,
+    idempotencyKey,
+    opts,
+  );
+  return result.balance;
 }
 
 export type AdminCoinAdjustmentInput = {

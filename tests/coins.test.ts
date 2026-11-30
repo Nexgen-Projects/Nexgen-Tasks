@@ -21,6 +21,7 @@ import {
   computeInitialCoinsGrant,
   creditCoinsWithStore,
   debitCoinsInAdapter,
+  debitCoinsInAdapterWithResult,
   debitCoinsWithStore,
   grantLevelUpCoinsWithStore,
   InsufficientCoinsError,
@@ -225,6 +226,28 @@ describe("coins-engine — idempotência e concorrência", () => {
     assert.equal(first, 10);
     assert.equal(second, 10);
     assert.equal(users.get(1)?.coins, 10);
+    assert.equal(ledger.length, 1);
+  });
+
+  it("débito concorrente com a mesma chave aplica o débito apenas uma vez", async () => {
+    const { withUserLock, users, ledger } = createInMemoryCoinStore({
+      1: { coins: 500 },
+    });
+    const sameKey =
+      "purchase:1:streak-shield:ffffffff-ffff-4fff-8fff-ffffffffffff";
+
+    const results = await Promise.all([
+      withUserLock(1, (adapter) =>
+        debitCoinsInAdapterWithResult(adapter, 1, 500, sameKey),
+      ),
+      withUserLock(1, (adapter) =>
+        debitCoinsInAdapterWithResult(adapter, 1, 500, sameKey),
+      ),
+    ]);
+
+    assert.equal(results.filter((result) => result.applied).length, 1);
+    assert.equal(users.get(1)?.coins, 0);
+    assert.equal(users.get(1)?.totalCoinsSpent, 500);
     assert.equal(ledger.length, 1);
   });
 
