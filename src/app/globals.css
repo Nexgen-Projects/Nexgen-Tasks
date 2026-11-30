@@ -387,6 +387,19 @@ main {
   background: var(--secondary);
 }
 
+/* Busca de anotações: esconde o botão nativo e preserva apenas o controle customizado */
+.notes-search-input::-webkit-search-cancel-button,
+.notes-search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.notes-search-input::-ms-clear,
+.notes-search-input::-ms-reveal {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Editor de anotações: mantém a toolbar acessível com o teclado virtual no mobile */
 .note-toolbar {
   top: calc(env(safe-area-inset-top) + 3.75rem);

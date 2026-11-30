@@ -202,7 +202,7 @@ describe("navegação mobile e layout iOS", () => {
       sidebar,
       /sidebar-scroll flex-1 space-y-3 overflow-y-auto px-3 py-2/,
     );
-    assert.match(sidebar, /rounded-xl px-3 py-1\.5/);
+    assert.match(sidebar, /rounded-xl px-3 py-2/);
     assert.match(sidebar, /px-4 py-3/);
     assert.match(css, /\.sidebar-scroll\s*\{/);
     assert.match(css, /scrollbar-width: thin/);

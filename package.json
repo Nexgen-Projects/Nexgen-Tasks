@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/admin-mode.test.ts tests/admin-test-tools.test.ts tests/achievements.test.ts tests/heatmap.test.ts tests/streak-utils.test.ts tests/no-ui-emojis.test.ts tests/no-mojibake.test.ts tests/coins.test.ts tests/task-reward.test.ts tests/task-due-time.test.ts tests/themes.test.ts tests/delete-task-modal.test.ts tests/mobile-ios-and-task-latency.test.ts tests/notes.test.ts tests/notes-rich-editor.test.ts"
+    "test": "node --experimental-strip-types --test tests/admin-mode.test.ts tests/admin-test-tools.test.ts tests/achievements.test.ts tests/heatmap.test.ts tests/streak-utils.test.ts tests/no-ui-emojis.test.ts tests/no-mojibake.test.ts tests/coins.test.ts tests/task-reward.test.ts tests/task-due-time.test.ts tests/themes.test.ts tests/delete-task-modal.test.ts tests/mobile-ios-and-task-latency.test.ts tests/notes.test.ts tests/notes-rich-editor.test.ts tests/notes-editor-ux.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

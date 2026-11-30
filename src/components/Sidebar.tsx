@@ -87,7 +87,7 @@ function SidebarSection({
               key={item.href}
               href={item.href}
               onClick={mobile ? onClose : undefined}
-              className={`group flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-all ${
+              className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
                 active
                   ? "bg-[var(--subbackground)] text-[var(--primary)] shadow-sm"
                   : "text-[var(--text)] hover:bg-[var(--subbackground)]"
