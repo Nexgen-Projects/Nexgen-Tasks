@@ -5,7 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   GripVertical, ChevronDown, ChevronUp, Trash2, Pencil, Check,
-  Calendar, Clock, Flag, AlignLeft
+  Calendar, Clock, Flag, AlignLeft, LoaderCircle
 } from "lucide-react";
 
 export interface Todo {
@@ -22,9 +22,12 @@ export interface Todo {
 
 interface TaskCardProps {
   todo: Todo;
-  onToggle: (id: string, completed: boolean) => void;
+  onToggle: (id: string, completed: boolean) => Promise<boolean> | boolean;
   onDelete: (todo: Todo) => void;
-  onUpdate: (id: string, data: Partial<Todo>) => void;
+  onUpdate: (id: string, data: Partial<Todo>) => Promise<boolean> | boolean;
+  toggling?: boolean;
+  updating?: boolean;
+  deleting?: boolean;
 }
 
 const priorityColors: Record<string, string> = {
@@ -55,7 +58,15 @@ function getDueDateStatus(dueDate?: string | null, dueTime?: string | null) {
   return { label: `${formatted}${timeSuffix}`, color: "bg-green-500/20 text-green-700" };
 }
 
-function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
+function TaskCard({
+  todo,
+  onToggle,
+  onDelete,
+  onUpdate,
+  toggling = false,
+  updating = false,
+  deleting = false,
+}: TaskCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(todo.title);
@@ -63,9 +74,10 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
   const [editPriority, setEditPriority] = useState(todo.priority);
   const [editDueDate, setEditDueDate] = useState(todo.dueDate || "");
   const [editDueTime, setEditDueTime] = useState(todo.dueTime || "");
+  const isBusy = toggling || updating || deleting;
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: todo.id, disabled: todo.completed });
+    useSortable({ id: todo.id, disabled: todo.completed || isBusy });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -75,15 +87,18 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
 
   const dueDateStatus = getDueDateStatus(todo.dueDate, todo.dueTime);
 
-  function handleSave() {
-    onUpdate(todo.id, {
+  async function handleSave() {
+    if (updating) return;
+
+    const success = await onUpdate(todo.id, {
       title: editTitle,
       description: editDesc || null,
       priority: editPriority,
       dueDate: editDueDate || null,
       dueTime: editDueTime || null,
     });
-    setEditing(false);
+
+    if (success) setEditing(false);
   }
 
   function handleCancelEdit() {
@@ -109,21 +124,36 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
       <div className="flex items-center gap-2 px-4 py-3">
         {/* Drag handle */}
         {!todo.completed && (
-          <button {...attributes} {...listeners} className="cursor-grab text-[var(--subText)] hover:text-[var(--text)]">
+          <button
+            {...attributes}
+            {...listeners}
+            type="button"
+            disabled={isBusy}
+            aria-label={`Reordenar tarefa ${todo.title}`}
+            className="cursor-grab text-[var(--subText)] hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
             <GripVertical className="w-5 h-5" />
           </button>
         )}
 
         {/* Checkbox */}
         <button
+          type="button"
           onClick={() => onToggle(todo.id, todo.completed)}
+          disabled={isBusy}
+          aria-label={todo.completed ? `Reabrir tarefa ${todo.title}` : `Concluir tarefa ${todo.title}`}
+          aria-busy={toggling}
           className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition
             ${todo.completed
               ? "border-green-500 bg-green-500 text-white"
               : "border-[var(--subText)] hover:border-[var(--primary)]"
-            }`}
+            } disabled:cursor-not-allowed disabled:opacity-60`}
         >
-          {todo.completed && <Check className="w-3 h-3" />}
+          {toggling ? (
+            <LoaderCircle className="w-3 h-3 animate-spin" />
+          ) : todo.completed ? (
+            <Check className="w-3 h-3" />
+          ) : null}
         </button>
 
         {/* Title + info */}
@@ -155,8 +185,11 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
 
         {/* Expand */}
         <button
+          type="button"
           onClick={() => setExpanded(!expanded)}
-          className="text-[var(--subText)] hover:text-[var(--text)] flex-shrink-0"
+          disabled={isBusy}
+          aria-label={expanded ? "Recolher detalhes da tarefa" : "Expandir detalhes da tarefa"}
+          className="text-[var(--subText)] hover:text-[var(--text)] flex-shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
         </button>
@@ -166,7 +199,7 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
       {expanded && (
         <div className="px-4 pb-4 space-y-3 border-t border-[var(--subbackground)]">
           {editing ? (
-            <div className="space-y-3 pt-3">
+            <fieldset disabled={updating} className="min-w-0 space-y-3 border-0 p-0 pt-3">
               <input
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
@@ -213,22 +246,28 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
               </div>
               <div className="flex gap-2">
                 <button
+                  type="button"
                   onClick={handleSave}
-                  className="flex-1 py-2 rounded-full text-sm font-bold text-white
+                  disabled={updating}
+                  aria-busy={updating}
+                  className="flex flex-1 items-center justify-center gap-2 py-2 rounded-full text-sm font-bold text-white
                     bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)]
-                    hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                    hover:-translate-y-0.5 hover:shadow-lg transition-all disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Salvar
+                  {updating && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+                  {updating ? "Salvando..." : "Salvar"}
                 </button>
                 <button
+                  type="button"
                   onClick={handleCancelEdit}
+                  disabled={updating}
                   className="flex-1 py-2 rounded-full text-sm font-bold text-[var(--text)]
-                    bg-[var(--subbackground)] hover:-translate-y-0.5 transition-all"
+                    bg-[var(--subbackground)] hover:-translate-y-0.5 transition-all disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Cancelar
                 </button>
               </div>
-            </div>
+            </fieldset>
           ) : (
             <div className="pt-3 space-y-2">
               {todo.description && (
@@ -253,10 +292,12 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
               <div className="flex gap-2 pt-1">
                 {!todo.completed && (
                   <button
+                    type="button"
                     onClick={() => setEditing(true)}
+                    disabled={isBusy}
                     className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-full
                       bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] text-white
-                      hover:-translate-y-0.5 hover:shadow-md transition-all"
+                      hover:-translate-y-0.5 hover:shadow-md transition-all disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Pencil className="w-3 h-3" /> Editar
                   </button>
@@ -264,10 +305,11 @@ function TaskCard({ todo, onToggle, onDelete, onUpdate }: TaskCardProps) {
                 <button
                   type="button"
                   onClick={() => onDelete(todo)}
+                  disabled={isBusy}
                   aria-label={`Excluir tarefa ${todo.title}`}
                   className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-full
                     bg-gradient-to-r from-red-500 to-red-700 text-white
-                    hover:-translate-y-0.5 hover:shadow-md transition-all"
+                    hover:-translate-y-0.5 hover:shadow-md transition-all disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Trash2 className="w-3 h-3" aria-hidden /> Deletar
                 </button>

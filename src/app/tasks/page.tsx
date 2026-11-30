@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useRef } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
@@ -99,6 +99,13 @@ function TasksPageContent() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<Todo | null>(null);
   const [deletingTask, setDeletingTask] = useState(false);
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+  const [deletingCompleted, setDeletingCompleted] = useState(false);
+  const createLockRef = useRef(false);
+  const deleteCompletedLockRef = useRef(false);
+  const mutationLocksRef = useRef(new Set<string>());
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [filterType, setFilterType] = useState<FilterType>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -108,15 +115,6 @@ function TasksPageContent() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
-
-  const fetchTodos = useCallback(async () => {
-    const res = await fetch("/api/todos");
-    if (res.ok) {
-      const data = await res.json();
-      setAllTodos(data);
-    }
-    setLoading(false);
-  }, []);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -203,33 +201,70 @@ function TasksPageContent() {
     priority: string;
     dueDate?: string;
     dueTime?: string;
-  }) {
-    const res = await fetch("/api/todos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(task),
-    });
-    if (res.ok) {
-      const data = await res.json();
+  }): Promise<boolean> {
+    if (createLockRef.current) return false;
+
+    createLockRef.current = true;
+    setCreatingTask(true);
+
+    try {
+      const res = await fetch("/api/todos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(task),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data) {
+        toast.error(data?.error ?? "Erro ao criar tarefa");
+        return false;
+      }
+
+      const { unlockedAchievements, newlyUnlockedThemes, ...createdTodo } = data;
+      setAllTodos((prev) => [...prev, createdTodo as Todo]);
       setShowAddForm(false);
-      fetchTodos();
       toast.success("Tarefa criada!");
-      notifyUnlockedAchievements(data.unlockedAchievements);
-      notifyUnlockedThemes(data.newlyUnlockedThemes);
-    } else {
+      notifyUnlockedAchievements(unlockedAchievements);
+      notifyUnlockedThemes(newlyUnlockedThemes);
+      return true;
+    } catch {
       toast.error("Erro ao criar tarefa");
+      return false;
+    } finally {
+      createLockRef.current = false;
+      setCreatingTask(false);
     }
   }
 
-  async function handleToggle(id: string, completed: boolean) {
-    const res = await fetch("/api/todos", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, completed: !completed }),
-    });
+  async function handleToggle(id: string, completed: boolean): Promise<boolean> {
+    if (mutationLocksRef.current.has(id)) return false;
 
-    if (res.ok) {
-      const data = await res.json();
+    const previousTodo = allTodos.find((todo) => todo.id === id);
+    if (!previousTodo) return false;
+
+    mutationLocksRef.current.add(id);
+    setTogglingTaskId(id);
+    setAllTodos((prev) =>
+      prev.map((todo) =>
+        todo.id === id ? { ...todo, completed: !completed } : todo,
+      ),
+    );
+
+    try {
+      const res = await fetch("/api/todos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, completed: !completed }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data) {
+        toast.error(data?.error ?? "Não foi possível atualizar a tarefa.");
+        setAllTodos((prev) =>
+          prev.map((todo) => (todo.id === id ? previousTodo : todo)),
+        );
+        return false;
+      }
 
       if (data.gamification) {
         window.dispatchEvent(
@@ -261,11 +296,17 @@ function TasksPageContent() {
 
       notifyUnlockedAchievements(data.unlockedAchievements);
       notifyUnlockedThemes(data.newlyUnlockedThemes);
+      return true;
+    } catch {
+      toast.error("Não foi possível atualizar a tarefa.");
+      setAllTodos((prev) =>
+        prev.map((todo) => (todo.id === id ? previousTodo : todo)),
+      );
+      return false;
+    } finally {
+      mutationLocksRef.current.delete(id);
+      setTogglingTaskId((current) => (current === id ? null : current));
     }
-
-    setAllTodos((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !completed } : t)),
-    );
   }
 
   function requestDelete(todo: Todo) {
@@ -304,26 +345,74 @@ function TasksPageContent() {
     }
   }
 
-  async function handleUpdate(id: string, data: Partial<Todo>) {
-    const res = await fetch("/api/todos", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...data }),
-    });
-    fetchTodos();
-    toast.success("Tarefa atualizada!");
-    if (res.ok) {
+  async function handleUpdate(id: string, data: Partial<Todo>): Promise<boolean> {
+    if (mutationLocksRef.current.has(id)) return false;
+
+    const previousTodo = allTodos.find((todo) => todo.id === id);
+    if (!previousTodo) return false;
+
+    mutationLocksRef.current.add(id);
+    setUpdatingTaskId(id);
+    setAllTodos((prev) =>
+      prev.map((todo) => (todo.id === id ? { ...todo, ...data } : todo)),
+    );
+
+    try {
+      const res = await fetch("/api/todos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...data }),
+      });
       const payload = await res.json().catch(() => null);
-      notifyUnlockedAchievements(payload?.unlockedAchievements);
-      notifyUnlockedThemes(payload?.newlyUnlockedThemes);
+
+      if (!res.ok || !payload) {
+        toast.error(payload?.error ?? "Não foi possível atualizar a tarefa.");
+        setAllTodos((prev) =>
+          prev.map((todo) => (todo.id === id ? previousTodo : todo)),
+        );
+        return false;
+      }
+
+      toast.success("Tarefa atualizada!");
+      notifyUnlockedAchievements(payload.unlockedAchievements);
+      notifyUnlockedThemes(payload.newlyUnlockedThemes);
+      return true;
+    } catch {
+      toast.error("Não foi possível atualizar a tarefa.");
+      setAllTodos((prev) =>
+        prev.map((todo) => (todo.id === id ? previousTodo : todo)),
+      );
+      return false;
+    } finally {
+      mutationLocksRef.current.delete(id);
+      setUpdatingTaskId((current) => (current === id ? null : current));
     }
   }
 
   async function handleDeleteCompleted() {
-    await fetch("/api/todos/delete-completed", { method: "DELETE" });
-    setShowDeleteConfirm(false);
-    fetchTodos();
-    toast.success("Tarefas concluídas deletadas!");
+    if (deleteCompletedLockRef.current) return;
+
+    deleteCompletedLockRef.current = true;
+    setDeletingCompleted(true);
+
+    try {
+      const res = await fetch("/api/todos/delete-completed", { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data) {
+        toast.error(data?.error ?? "Não foi possível excluir as tarefas concluídas.");
+        return;
+      }
+
+      setAllTodos((prev) => prev.filter((todo) => !todo.completed));
+      setShowDeleteConfirm(false);
+      toast.success("Tarefas concluídas deletadas!");
+    } catch {
+      toast.error("Não foi possível excluir as tarefas concluídas.");
+    } finally {
+      deleteCompletedLockRef.current = false;
+      setDeletingCompleted(false);
+    }
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -553,6 +642,9 @@ function TasksPageContent() {
                           onToggle={handleToggle}
                           onDelete={requestDelete}
                           onUpdate={handleUpdate}
+                          toggling={togglingTaskId === todo.id}
+                          updating={updatingTaskId === todo.id}
+                          deleting={deletingTask && taskToDelete?.id === todo.id}
                         />
                       ))}
                     </div>
@@ -585,6 +677,9 @@ function TasksPageContent() {
                       onToggle={handleToggle}
                       onDelete={requestDelete}
                       onUpdate={handleUpdate}
+                      toggling={togglingTaskId === todo.id}
+                      updating={updatingTaskId === todo.id}
+                      deleting={deletingTask && taskToDelete?.id === todo.id}
                     />
                   ))}
                 </div>
@@ -597,9 +692,12 @@ function TasksPageContent() {
       {/* FAB - Add Task */}
       <button
         onClick={() => setShowAddForm(true)}
+        disabled={creatingTask}
+        aria-label="Adicionar tarefa"
         className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-xl z-30
           bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] text-white
-          flex items-center justify-center hover:scale-110 hover:shadow-2xl transition-all group"
+          flex items-center justify-center hover:scale-110 hover:shadow-2xl transition-all group
+          disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Plus className="w-7 h-7 group-hover:rotate-90 transition-transform" />
       </button>
@@ -615,7 +713,10 @@ function TasksPageContent() {
         <ConfirmModal
           message="Tem certeza que deseja deletar todas as tarefas concluídas?"
           onConfirm={handleDeleteCompleted}
-          onCancel={() => setShowDeleteConfirm(false)}
+          onCancel={() => {
+            if (!deletingCompleted) setShowDeleteConfirm(false);
+          }}
+          loading={deletingCompleted}
         />
       )}
       {taskToDelete && (

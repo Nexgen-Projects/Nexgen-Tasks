@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { X, Calendar, Clock, AlignLeft, Flag } from "lucide-react";
+import { useRef, useState } from "react";
+import { X, Calendar, Clock, AlignLeft, Flag, LoaderCircle } from "lucide-react";
 
 interface AddTaskFormProps {
   onAdd: (task: {
@@ -10,7 +10,7 @@ interface AddTaskFormProps {
     priority: string;
     dueDate?: string;
     dueTime?: string;
-  }) => void;
+  }) => Promise<boolean> | boolean;
   onClose: () => void;
 }
 
@@ -20,17 +20,36 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
   const [priority, setPriority] = useState("Normal");
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    onAdd({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      priority,
-      dueDate: dueDate || undefined,
-      dueTime: dueTime || undefined,
-    });
+    if (!title.trim() || submitLockRef.current) return;
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const success = await onAdd({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        priority,
+        dueDate: dueDate || undefined,
+        dueTime: dueTime || undefined,
+      });
+
+      if (success) {
+        setTitle("");
+        setDescription("");
+        setPriority("Normal");
+        setDueDate("");
+        setDueTime("");
+      }
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -38,12 +57,19 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
       <div className="bg-[var(--bgcard)] rounded-2xl p-6 w-full max-w-md shadow-2xl">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold gradient-text">Nova Tarefa</h2>
-          <button onClick={onClose} className="text-[var(--subText)] hover:text-[var(--text)]">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Fechar formulário de nova tarefa"
+            className="text-[var(--subText)] hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
             <X className="w-6 h-6" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} aria-busy={isSubmitting}>
+          <fieldset disabled={isSubmitting} className="min-w-0 m-0 space-y-4 border-0 p-0">
           <div>
             <label className="text-sm font-semibold text-[var(--text)] mb-1 block">Título *</label>
             <input
@@ -124,12 +150,16 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
 
           <button
             type="submit"
-            className="w-full py-3 rounded-full font-bold text-white
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+            className="flex w-full items-center justify-center gap-2 py-3 rounded-full font-bold text-white
               bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)]
-              hover:-translate-y-0.5 hover:shadow-lg transition-all"
+              hover:-translate-y-0.5 hover:shadow-lg transition-all disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Adicionar Tarefa
+            {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+            {isSubmitting ? "Adicionando..." : "Adicionar Tarefa"}
           </button>
+          </fieldset>
         </form>
       </div>
     </div>

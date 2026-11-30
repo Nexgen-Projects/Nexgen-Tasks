@@ -111,6 +111,7 @@ export async function POST(req: Request) {
       dueDate: tarefa.data_prazo?.toISOString().slice(0, 10) ?? null,
       dueTime: tarefa.horaVencimento,
       order: tarefa.ordem,
+      createdAt: tarefa.createdAt ? tarefa.createdAt.toISOString() : "",
       unlockedAchievements,
       newlyUnlockedThemes,
     },
