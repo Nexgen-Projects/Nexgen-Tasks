@@ -23,7 +23,8 @@ import {
   type NoteColor,
   type NoteItem,
 } from "@/lib/notes";
-import { noteContentToHtml, sanitizeNoteHtml } from "@/lib/note-html";
+import { noteContentToHtml, sanitizeNoteHtml, stripHtml } from "@/lib/note-html";
+import { parseListShortcut } from "@/lib/note-editor";
 import NoteToolbar from "./NoteToolbar";
 
 interface NotesEditorPageProps {
@@ -31,9 +32,89 @@ interface NotesEditorPageProps {
 }
 
 const INDENT = "\u00a0\u00a0\u00a0\u00a0";
+const BLOCK_TAGS = new Set(["DIV", "P", "LI"]);
 
 function preventFocusLoss(event: React.MouseEvent<HTMLElement>) {
   event.preventDefault();
+}
+
+function elementFromNode(node: Node | null): HTMLElement | null {
+  if (!node) return null;
+  if (node instanceof HTMLElement) return node;
+  return node.parentElement;
+}
+
+function nodeToText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return (node.textContent ?? "").replace(/\u00a0/g, " ");
+  }
+
+  if (node.nodeName === "BR") {
+    return "\n";
+  }
+
+  if (
+    node.nodeType !== Node.ELEMENT_NODE &&
+    node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE
+  ) {
+    return "";
+  }
+
+  let text = "";
+  Array.from(node.childNodes).forEach((child) => {
+    text += nodeToText(child);
+  });
+
+  if (node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has(node.nodeName)) {
+    text += "\n";
+  }
+
+  return text;
+}
+
+function findEditableBlock(
+  editor: HTMLElement,
+  node: Node | null,
+): HTMLElement | null {
+  const element = elementFromNode(node);
+  if (!element) return null;
+
+  const block = element.closest("p, li, div");
+  if (!block || !editor.contains(block)) return null;
+
+  return block as HTMLElement;
+}
+
+function getLinePrefix(block: HTMLElement, range: Range): string {
+  const beforeCaret = document.createRange();
+  beforeCaret.selectNodeContents(block);
+  beforeCaret.setEnd(range.startContainer, range.startOffset);
+
+  const text = nodeToText(beforeCaret.cloneContents());
+  const lastBreak = text.lastIndexOf("\n");
+  return lastBreak === -1 ? text : text.slice(lastBreak + 1);
+}
+
+function ensureListCaret(list: HTMLElement) {
+  let item = list.querySelector("li");
+
+  if (!item) {
+    item = document.createElement("li");
+    list.appendChild(item);
+  }
+
+  if (!item.firstChild) {
+    item.appendChild(document.createElement("br"));
+  }
+
+  const selection = window.getSelection();
+  if (!selection) return;
+
+  const range = document.createRange();
+  range.setStart(item, 0);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 export default function NotesEditorPage({ note }: NotesEditorPageProps) {
@@ -46,6 +127,9 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [initialHtml] = useState(() => noteContentToHtml(note?.content));
+  const [editorEmpty, setEditorEmpty] = useState(
+    () => stripHtml(initialHtml).length === 0,
+  );
 
   const editorRef = useRef<HTMLDivElement>(null);
   const submitLockRef = useRef(false);
@@ -54,6 +138,12 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
 
   function focusEditor() {
     editorRef.current?.focus();
+  }
+
+  function syncEditorContent() {
+    const editor = editorRef.current;
+    if (!editor) return;
+    setEditorEmpty(stripHtml(editor.innerHTML).length === 0);
   }
 
   function runCommand(command: string) {
@@ -136,6 +226,117 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
     range.deleteContents();
   }
 
+  function handleListShortcut(
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ): boolean {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+
+    if (
+      !editor ||
+      !selection ||
+      selection.rangeCount === 0 ||
+      !selection.isCollapsed
+    ) {
+      return false;
+    }
+
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.startContainer)) return false;
+
+    const block = findEditableBlock(editor, range.startContainer);
+    if (!block) return false;
+
+    // Nunca aninha uma lista dentro de um item de lista existente.
+    if (block.tagName === "LI" || block.closest("li")) return false;
+
+    const linePrefix = getLinePrefix(block, range);
+    const shortcut = parseListShortcut(linePrefix);
+    if (!shortcut) return false;
+
+    event.preventDefault();
+
+    for (let index = 0; index < linePrefix.length; index++) {
+      document.execCommand("delete");
+    }
+
+    const command =
+      shortcut.kind === "ordered"
+        ? "insertOrderedList"
+        : "insertUnorderedList";
+
+    document.execCommand(command);
+
+    const updatedSelection = window.getSelection();
+    const anchorElement = elementFromNode(
+      updatedSelection?.anchorNode ?? null,
+    );
+    let list = anchorElement?.closest("ol, ul") as HTMLElement | null;
+
+    if (!list || !editor.contains(list)) {
+      const fallback = document.createElement(
+        shortcut.kind === "ordered" ? "ol" : "ul",
+      );
+      const item = document.createElement("li");
+      item.appendChild(document.createElement("br"));
+      fallback.appendChild(item);
+
+      if (block !== editor) {
+        block.replaceWith(fallback);
+      } else {
+        const caret = updatedSelection?.rangeCount
+          ? updatedSelection.getRangeAt(0)
+          : null;
+
+        if (caret) {
+          caret.insertNode(fallback);
+        } else {
+          editor.appendChild(fallback);
+        }
+      }
+
+      list = fallback;
+    }
+
+    if (shortcut.kind === "ordered") {
+      if (shortcut.start > 1) {
+        list.setAttribute("start", String(shortcut.start));
+      } else {
+        list.removeAttribute("start");
+      }
+    }
+
+    ensureListCaret(list);
+    syncEditorContent();
+    return true;
+  }
+
+  function handleInsertEmoji(emoji: string) {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const selection = window.getSelection();
+    const selectionInsideEditor =
+      !!selection &&
+      selection.rangeCount > 0 &&
+      editor.contains(selection.getRangeAt(0).startContainer);
+
+    if (!selectionInsideEditor) {
+      editor.focus();
+
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+
+      const nextSelection = window.getSelection();
+      nextSelection?.removeAllRanges();
+      nextSelection?.addRange(range);
+    }
+
+    document.execCommand("insertText", false, emoji);
+    syncEditorContent();
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
       event.preventDefault();
@@ -147,6 +348,10 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
       event.preventDefault();
       handleIndent(event.shiftKey);
       return;
+    }
+
+    if (event.key === " ") {
+      if (handleListShortcut(event)) return;
     }
 
     if (event.key !== "Enter") return;
@@ -399,6 +604,7 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
                 disabled={isSubmitting}
                 onBold={() => runCommand("bold")}
                 onToggleCase={handleToggleCase}
+                onInsertEmoji={handleInsertEmoji}
                 onUnorderedList={() => runCommand("insertUnorderedList")}
                 onOrderedList={() => runCommand("insertOrderedList")}
                 onIndent={() => handleIndent(false)}
@@ -412,16 +618,18 @@ export default function NotesEditorPage({ note }: NotesEditorPageProps) {
                 role="textbox"
                 aria-multiline="true"
                 aria-label="Conteúdo da anotação"
+                onInput={syncEditorContent}
                 onKeyDown={handleKeyDown}
                 onPaste={handlePaste}
+                data-empty={editorEmpty ? "true" : undefined}
                 data-placeholder="Escreva sua anotação em texto simples..."
                 dangerouslySetInnerHTML={{ __html: initialHtml }}
                 className="note-editor mt-3 min-h-[46dvh] w-full rounded-2xl bg-[var(--background)] px-4 py-4 text-base leading-7 text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--primary)]/25 sm:text-sm"
               />
 
               <p className="mt-2 text-xs text-[var(--subText)]">
-                Ctrl+B negrito, Tab/Shift+Tab recuo e listas continuam ao
-                pressionar Enter.
+                Ctrl+B negrito, Tab/Shift+Tab recuo, N. ou - para listas e Enter
+                continua a lista.
               </p>
             </div>
 

@@ -411,7 +411,8 @@ main {
   }
 }
 
-.note-editor:empty::before {
+.note-editor:empty::before,
+.note-editor[data-empty="true"]::before {
   content: attr(data-placeholder);
   color: var(--subText);
   pointer-events: none;

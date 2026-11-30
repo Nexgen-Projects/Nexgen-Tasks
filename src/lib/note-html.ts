@@ -305,22 +305,49 @@ function extractStyle(attrs: string): string {
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : "";
 }
 
-function mapOpenTag(name: string, attrs: string): string | null {
+type OpenTag = { tag: string; start?: number };
+
+function extractOlStart(attrs: string): number | undefined {
+  const match = attrs.match(
+    /(?:^|\s)start\s*=\s*(?:"(\d{1,4})"|'(\d{1,4})'|(\d{1,4}))(?=\s|\/?$)/i,
+  );
+  if (!match) return undefined;
+
+  const value = Number.parseInt(match[1] ?? match[2] ?? match[3] ?? "", 10);
+  if (!Number.isInteger(value) || value < 1 || value > 9999) {
+    return undefined;
+  }
+
+  // `start="1"` é o padrão do HTML e não precisa ser persistido.
+  return value > 1 ? value : undefined;
+}
+
+function mapOpenTag(name: string, attrs: string): OpenTag | null {
   const alias = TAG_ALIASES[name];
-  if (alias) return alias;
+  if (alias) return { tag: alias };
 
   if (name === "span") {
     const style = extractStyle(attrs);
     if (!style) return null;
     if (/font-weight\s*:\s*(bold|bolder|[6-9]00)/i.test(style)) {
-      return "strong";
+      return { tag: "strong" };
     }
-    if (/font-style\s*:\s*(italic|oblique)/i.test(style)) return "em";
-    if (/text-decoration[^;]*underline/i.test(style)) return "u";
+    if (/font-style\s*:\s*(italic|oblique)/i.test(style)) {
+      return { tag: "em" };
+    }
+    if (/text-decoration[^;]*underline/i.test(style)) {
+      return { tag: "u" };
+    }
     return null;
   }
 
-  return ALLOWED_TAGS.has(name) ? name : null;
+  if (!ALLOWED_TAGS.has(name)) return null;
+
+  if (name === "ol") {
+    return { tag: "ol", start: extractOlStart(attrs) };
+  }
+
+  return { tag: name };
 }
 
 function mapCloseTag(name: string): string | null {
@@ -362,8 +389,10 @@ export function sanitizeNoteHtml(input: string): string {
     }
 
     if (token.type === "open") {
-      const tag = mapOpenTag(token.name, token.attrs);
-      if (!tag) continue;
+      const mapped = mapOpenTag(token.name, token.attrs);
+      if (!mapped) continue;
+
+      const tag = mapped.tag;
 
       if (tag === "br") {
         output.push("<br>");
@@ -376,7 +405,9 @@ export function sanitizeNoteHtml(input: string): string {
         closeTop();
       }
 
-      output.push(`<${tag}>`);
+      const startAttribute =
+        tag === "ol" && mapped.start ? ` start="${mapped.start}"` : "";
+      output.push(`<${tag}${startAttribute}>`);
       stack.push(tag);
       continue;
     }

@@ -114,7 +114,9 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 ### Anotações
 
 - Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Lista em `/notes`; criação em `/notes/new` e edição em `/notes/[id]`.
-- Editor rico leve com `contentEditable` + `execCommand` e toolbar (negrito, AA, listas, Tab/Shift+Tab). `src/lib/note-html.ts` é a fonte única de sanitização (allowlist `p`, `br`, `strong`, `em`, `u`, `ul`, `ol`, `li`; `<b>/<i>/<div>` e spans de estilo são normalizados) e de `stripHtml` para preview/busca.
+- Editor rico leve com `contentEditable` + `execCommand` e toolbar (negrito, AA, listas, Tab/Shift+Tab, seletor de emojis). Atalhos `N. ` e `- ` no início da linha criam lista ordenada (com `start` quando N > 1) ou lista com marcadores; `parseListShortcut` em `src/lib/note-editor.ts` concentra a regra.
+- `src/lib/note-html.ts` é a fonte única de sanitização (allowlist `p`, `br`, `strong`, `em`, `u`, `ul`, `ol`, `li`; `<b>/<i>/<div>` e spans de estilo são normalizados) e de `stripHtml` para preview/busca. Em `<ol>`, apenas o atributo `start` é preservado, como inteiro de 1 a 9999 (normalizado; `start="1"` é omitido); todos os outros atributos são removidos.
+- O seletor de emojis fica na toolbar (`Smile`), ancora o popover no container relativo da barra, fecha ao inserir ou com Escape e usa a paleta de `src/lib/note-emojis.ts`, construída com `String.fromCodePoint` para não introduzir literais pictográficos em `src/`.
 - Conteúdo persiste como HTML seguro no mesmo campo `content`; notas antigas em texto puro com `\n` continuam válidas (`noteContentToHtml` escapa e converte quebras). Nunca renderizar HTML de nota sem passar pela sanitização.
 - Modelo `Note` mapeado para `note`, com UUID, `title`, `content`, `pinned`, `color`, `userId`/`id_usuario`, `createdAt` e `updatedAt`. Relação com `Usuario` usa `onDelete: Cascade`.
 - Cores permitidas: `default`, `yellow`, `blue`, `green`, `pink` e `purple`. A interface usa mistura de cor sobre `var(--bgcard)` para preservar contraste em todos os temas.
