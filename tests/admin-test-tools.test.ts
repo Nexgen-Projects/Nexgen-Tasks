@@ -287,4 +287,3 @@ describe("interface das ferramentas admin", () => {
     assert.doesNotMatch(source, /[\u{1F300}-\u{1FAFF}]/u);
   });
 });
-
