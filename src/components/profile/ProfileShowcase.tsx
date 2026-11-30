@@ -124,7 +124,7 @@ export default function ProfileShowcase({
               </span>
             </div>
 
-            {memberSinceLabel && (
+            {isOwner && memberSinceLabel && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-[var(--subText)]">
                 <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 Membro desde {memberSinceLabel}
@@ -182,24 +182,26 @@ export default function ProfileShowcase({
               style={{ width: `${stats.progressPercent}%` }}
             />
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] tabular-nums">
-              <Coins className="h-4 w-4 shrink-0" aria-hidden />
-              {stats.coins} moedas
-            </span>
-            {resolvedCoinHistoryHref && (
-              <Link
-                href={resolvedCoinHistoryHref}
-                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--subbackground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
-              >
-                Ver extrato
-                <History
-                  className="h-3.5 w-3.5 shrink-0 text-[var(--subText)]"
-                  aria-hidden
-                />
-              </Link>
-            )}
-          </div>
+          {isOwner && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] tabular-nums">
+                <Coins className="h-4 w-4 shrink-0" aria-hidden />
+                {stats.coins} moedas
+              </span>
+              {resolvedCoinHistoryHref && (
+                <Link
+                  href={resolvedCoinHistoryHref}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--subbackground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+                >
+                  Ver extrato
+                  <History
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--subText)]"
+                    aria-hidden
+                  />
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -235,11 +237,14 @@ export default function ProfileShowcase({
               aria-hidden
             />
             <p className="mt-3 font-semibold text-[var(--text)]">
-              Sua vitrine está esperando a primeira conquista
+              {isOwner
+                ? "Sua vitrine está esperando a primeira conquista"
+                : "Nenhuma conquista em destaque ainda"}
             </p>
             <p className="mt-1 text-sm text-[var(--subText)]">
-              Conclua tarefas, mantenha a sequência e desbloqueie medalhas para
-              exibir aqui.
+              {isOwner
+                ? "Conclua tarefas, mantenha a sequência e desbloqueie medalhas para exibir aqui."
+                : "As conquistas desbloqueadas aparecerão aqui."}
             </p>
             {isOwner && (
               <Link

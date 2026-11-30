@@ -46,6 +46,10 @@ const pageHeaders: Record<string, { title: string; subtitle: string }> = {
     title: "Meu Perfil",
     subtitle: "Sua conta e progresso",
   },
+  "/friends": {
+    title: "Amigos",
+    subtitle: "Sua rede e solicitações",
+  },
   "/settings": {
     title: "Configurações",
     subtitle: "Preferências da sua conta",
@@ -68,6 +72,13 @@ const dynamicPageHeaders: Array<{
     header: {
       title: "Editar anotação",
       subtitle: "Ajuste o conteúdo e as cores",
+    },
+  },
+  {
+    pattern: /^\/friends\/[^/]+\/?$/,
+    header: {
+      title: "Perfil do amigo",
+      subtitle: "Conquistas e progresso",
     },
   },
 ];
