@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { X, Calendar, AlignLeft, Flag } from "lucide-react";
+import { X, Calendar, Clock, AlignLeft, Flag } from "lucide-react";
 
 interface AddTaskFormProps {
-  onAdd: (task: { title: string; description?: string; priority: string; dueDate?: string }) => void;
+  onAdd: (task: {
+    title: string;
+    description?: string;
+    priority: string;
+    dueDate?: string;
+    dueTime?: string;
+  }) => void;
   onClose: () => void;
 }
 
@@ -13,6 +19,7 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("Normal");
   const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,6 +29,7 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
       description: description.trim() || undefined,
       priority,
       dueDate: dueDate || undefined,
+      dueTime: dueTime || undefined,
     });
   }
 
@@ -63,34 +71,53 @@ export default function AddTaskForm({ onAdd, onClose }: AddTaskFormProps) {
             />
           </div>
 
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="text-sm font-semibold text-[var(--text)] mb-1 flex items-center gap-1">
-                <Flag className="w-4 h-4" /> Prioridade
-              </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
-                  outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
-              >
-                <option value="Baixa">Baixa</option>
-                <option value="Normal">Normal</option>
-                <option value="Alta">Alta</option>
-                <option value="Urgente">Urgente</option>
-              </select>
-            </div>
+          <div>
+            <label className="text-sm font-semibold text-[var(--text)] mb-1 flex items-center gap-1">
+              <Flag className="w-4 h-4" aria-hidden /> Prioridade
+            </label>
+            <select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
+                outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
+            >
+              <option value="Baixa">Baixa</option>
+              <option value="Normal">Normal</option>
+              <option value="Alta">Alta</option>
+              <option value="Urgente">Urgente</option>
+            </select>
+          </div>
 
-            <div className="flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label className="text-sm font-semibold text-[var(--text)] mb-1 flex items-center gap-1">
-                <Calendar className="w-4 h-4" /> Prazo
+                <Calendar className="w-4 h-4" aria-hidden /> Prazo
               </label>
               <input
                 type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={(e) => {
+                  setDueDate(e.target.value);
+                  if (!e.target.value) setDueTime("");
+                }}
                 className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
                   outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-[var(--text)] mb-1 flex items-center gap-1">
+                <Clock className="w-4 h-4" aria-hidden /> Horário
+              </label>
+              <input
+                type="time"
+                step={60}
+                value={dueTime}
+                disabled={!dueDate}
+                aria-label="Horário do prazo"
+                onChange={(e) => setDueTime(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-full bg-[var(--subbackground)] text-[var(--text)]
+                  outline-none focus:ring-2 focus:ring-[var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
           </div>

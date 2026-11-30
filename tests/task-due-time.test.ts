@@ -175,3 +175,33 @@ describe("Contrato e migration do horário de prazo", () => {
     assert.match(route, /dueDate:\s*tarefa\.data_prazo\?\.toISOString\(\)\.slice\(0, 10\)/);
   });
 });
+
+describe("UI do horário de prazo", () => {
+  it("cria e edita o horário sem quebrar tarefas legadas", () => {
+    const root = path.resolve(import.meta.dirname, "..");
+    const addTaskForm = fs.readFileSync(
+      path.join(root, "src/components/AddTaskForm.tsx"),
+      "utf8",
+    );
+    const taskCard = fs.readFileSync(
+      path.join(root, "src/components/TaskCard.tsx"),
+      "utf8",
+    );
+    const tasksPage = fs.readFileSync(
+      path.join(root, "src/app/tasks/page.tsx"),
+      "utf8",
+    );
+
+    assert.match(addTaskForm, /type="time"/);
+    assert.match(addTaskForm, /disabled=\{!dueDate\}/);
+    assert.match(addTaskForm, /dueTime:\s*dueTime \|\| undefined/);
+    assert.match(addTaskForm, /if \(!e\.target\.value\) setDueTime\(""\)/);
+
+    assert.match(taskCard, /dueTime\?:\s*string \| null/);
+    assert.match(taskCard, /getDueDateStatus\(todo\.dueDate, todo\.dueTime\)/);
+    assert.match(taskCard, /<Clock\b/);
+    assert.match(taskCard, /dueTime:\s*editDueTime \|\| null/);
+    assert.match(taskCard, /disabled=\{!editDueDate\}/);
+    assert.match(tasksPage, /dueTime\?:\s*string/);
+  });
+});
