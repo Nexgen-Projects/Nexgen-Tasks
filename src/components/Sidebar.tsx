@@ -14,6 +14,7 @@ import {
   ListTodo,
   CalendarDays,
   BookOpenCheck,
+  StickyNote,
   Trophy,
   ShoppingBag,
   type LucideIcon,
@@ -40,6 +41,7 @@ const workspaceNavItems: NavItem[] = [
   { label: "Tarefas", href: "/tasks", icon: ListTodo },
   { label: "Agenda", href: "/agenda", icon: CalendarDays },
   { label: "Backlog", href: "/backlog", icon: BookOpenCheck },
+  { label: "Anotações", href: "/notes", icon: StickyNote },
 ];
 
 const gamificationNavItems: NavItem[] = [

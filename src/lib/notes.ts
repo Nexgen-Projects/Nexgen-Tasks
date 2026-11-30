@@ -51,6 +51,13 @@ export function getNoteColorPreset(color: NoteColor) {
   return NOTE_COLOR_PRESETS.find((preset) => preset.value === color)!;
 }
 
+export function getNoteColorBackground(color: NoteColor) {
+  const preset = getNoteColorPreset(color);
+  return preset.accent
+    ? `color-mix(in srgb, ${preset.accent} ${preset.mixPercent}%, var(--bgcard))`
+    : "var(--bgcard)";
+}
+
 function validateTitle(value: unknown): string {
   if (typeof value !== "string") {
     throw new Error("Título é obrigatório");
