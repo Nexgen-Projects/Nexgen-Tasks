@@ -2,13 +2,27 @@
 
 import { useTheme } from "next-themes";
 import { Sun, Moon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+function subscribeToMountState() {
+  return () => undefined;
+}
+
+function getMountSnapshot() {
+  return true;
+}
+
+function getMountServerSnapshot() {
+  return false;
+}
 
 export default function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    subscribeToMountState,
+    getMountSnapshot,
+    getMountServerSnapshot,
+  );
   if (!mounted) return null;
 
   return (
