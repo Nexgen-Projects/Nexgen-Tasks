@@ -113,12 +113,13 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 
 ### Temas
 
-- Catálogo único e puro em `src/lib/themes.ts`: `default` (nível 1), `dracula` (3), `emerald` (5), `aurora` (6), `cyberpunk` (8), `nebula` (10), `gold` (12) e `eclipse` (15, secreto). A regra de desbloqueio é `level >= requiredLevel || unlockedThemes.includes(themeId)`; temas comprados antes da mudança continuam válidos.
-- `equipTheme` e `POST /api/loja/select-theme` aplicam a regra estrita no servidor, sem bypass administrativo. `POST /api/loja/buy-theme` retorna HTTP 410 sem acessar banco, moedas ou ledger, e `purchaseTheme` foi removido.
-- A Loja mostra tema ativo, botão de equipar ou bloqueio com `Lock`, nível exigido e níveis restantes. A prévia fica disponível para temas públicos; Eclipse secreto só pode ser previsto/equipado depois de desbloqueado.
-- O servidor calcula `newlyUnlockedThemes` após XP de tarefa/conquista e o cliente apenas exibe o toast `Novo tema desbloqueado: <nome>` com ícone `Palette`.
+- Catálogo único e puro em `src/lib/themes.ts` com 12 temas: `default` (nível 1), `dracula` (3), `emerald` (5), `aurora` (6), `cyberpunk` (8), `nebula` (10), `gold` (12), `paper` (400 moedas), `forest` (600), `ruby` (900), `ocean` (1200) e `eclipse` (15, secreto). Temas `purchaseOnly` só são liberados por `unlockedThemes.includes(themeId)`; os demais seguem `level >= requiredLevel || unlockedThemes.includes(themeId)`. Temas comprados antes da mudança continuam válidos.
+- `purchaseTheme` (`src/app/loja/actions.ts`) compra somente temas `purchaseOnly`, revalida `unlockedThemes` dentro da transação, usa a chave determinística `purchase:{userId}:theme:{themeId}` e incrementa `totalShopPurchases` apenas em compras reais. No Modo Admin, o resgate usa `claimAdminOperationInTx` (`admin_test`, `amount = 0`) sem débito. `POST /api/loja/buy-theme` continua HTTP 410 como endpoint legado; a compra acontece pela server action.
+- `equipTheme` e `POST /api/loja/select-theme` aplicam a regra estrita no servidor, sem bypass administrativo.
+- A Loja mostra tema ativo, botão de equipar ou bloqueio com `Lock`, nível exigido/níveis restantes e, nos temas pagos, preço em moedas e botão “Comprar por X moedas” com `purchasingTheme` contra duplo clique. A prévia fica disponível antes da compra para temas públicos, com `max-h-[90dvh] overflow-y-auto overscroll-contain`; Eclipse secreto só pode ser previsto/equipado depois de desbloqueado.
+- O servidor calcula `newlyUnlockedThemes` após XP de tarefa/conquista e o cliente apenas exibe o toast `Novo tema desbloqueado: <nome>` com ícone `Palette`. Temas `purchaseOnly` nunca são anunciados por progressão de nível.
 - `usuario.unlockedThemes` (String[]) e `currentTheme` persistem o acesso e a escolha. CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>`; `Providers.tsx` usa `ThemeProvider` e `ThemeSync`. Equipar `default` preserva o modo escuro; tema inválido cai para `default`.
-- O tema Dourado tem contraste validado por teste e overrides de botão restritos a `[data-theme="gold"], .theme-gold`, sem alterar os demais temas. Nenhuma migration foi necessária.
+- Contraste validado por teste em todos os 12 temas para `--text`/`--subText`, matriz completa de tokens nos temas novos e cores de anotação com `color-mix()` de 16%. Overrides de botão com texto branco cobrem `gold`, `aurora`, `nebula`, `eclipse`, `forest`, `ruby` e `ocean`. Nenhuma migration foi necessária.
 
 ### Anotações
 

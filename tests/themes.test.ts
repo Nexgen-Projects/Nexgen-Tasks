@@ -583,18 +583,46 @@ describe("regras de servidor para temas", () => {
     assert.match(selectTheme, /isThemeUnlocked\(theme, usuario\)/);
   });
 
-  it("remove a compra de temas e apresenta o desbloqueio por nível na loja", () => {
+  it("compra apenas temas pagos, com chave determinística e sem cobrar duas vezes", () => {
     const actions = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/loja/actions.ts"),
       "utf8",
     );
+    const start = actions.indexOf("export async function purchaseTheme");
+    const end = actions.indexOf("export async function equipTheme", start);
+    assert.ok(start >= 0 && end > start);
+    const purchase = actions.slice(start, end);
+
+    assert.match(purchase, /findTheme\(themeId\)/);
+    assert.match(purchase, /theme\.purchaseOnly/);
+    assert.match(purchase, /theme\.priceCoins/);
+    assert.match(
+      purchase,
+      /purchase:\$\{id_usuario\}:theme:\$\{theme\.id\}/,
+    );
+    assert.match(purchase, /usuario\.unlockedThemes\.includes\(theme\.id\)/);
+    assert.match(purchase, /totalShopPurchases: \{ increment: 1 \}/);
+    assert.match(purchase, /claimAdminOperationInTx/);
+    assert.match(purchase, /InsufficientCoinsError/);
+  });
+
+  it("apresenta preço, bloqueia duplo clique e libera o preview no mobile", () => {
     const shop = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/loja/page.tsx"),
       "utf8",
     );
 
-    assert.doesNotMatch(actions, /purchaseTheme/);
-    assert.doesNotMatch(shop, /purchaseTheme|theme\.cost/);
+    assert.match(shop, /purchaseTheme/);
+    assert.match(shop, /purchasingTheme/);
+    assert.match(shop, /Comprar por \$\{theme\.priceCoins\} moedas/);
+    assert.match(shop, /max-h-\[90dvh\]/);
+    assert.match(shop, /overscroll-contain/);
+    assert.match(
+      shop,
+      /border-\(--subbackground\) bg-\(--bgcard\) p-5 text-\(--text\)/,
+    );
+    assert.doesNotMatch(shop, /border-white\/20/);
+    assert.match(shop, /canPreviewTheme\(theme\.id, state\)/);
     assert.match(shop, /THEME_CATALOG/);
     assert.match(shop, /isThemeUnlocked\(theme\.id, state\)/);
     assert.match(shop, /Faltam \{levelsRemaining\}/);

@@ -27,6 +27,7 @@ import {
   equipTheme,
   purchaseAdvancedAi,
   purchaseStreakFreeze,
+  purchaseTheme,
 } from "./actions";
 import MobileNavigation from "@/components/MobileNavigation";
 import {
@@ -153,6 +154,7 @@ export default function LojaPage() {
   const [buying, setBuying] = useState(false);
   const [buyingMultiplier, setBuyingMultiplier] = useState(false);
   const [equippingTheme, setEquippingTheme] = useState(false);
+  const [purchasingTheme, setPurchasingTheme] = useState<ThemeId | null>(null);
   const [buyingFreeze, setBuyingFreeze] = useState(false);
   const [buyingAdvancedAi, setBuyingAdvancedAi] = useState(false);
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
@@ -282,6 +284,47 @@ export default function LojaPage() {
     }
   }
 
+  async function handleBuyTheme(theme: ThemeCatalogEntry) {
+    if (!theme.purchaseOnly || !theme.priceCoins) return;
+    if (isThemeUnlocked(theme.id, state)) return;
+    if (purchasingTheme) return;
+
+    if (!state.isAdmin && state.coins < theme.priceCoins) {
+      toast.error("Você não tem moedas suficientes para este tema");
+      return;
+    }
+
+    setPurchasingTheme(theme.id);
+    try {
+      const result = await purchaseTheme(theme.id, crypto.randomUUID());
+      if (!result.success) {
+        toast.error(result.error ?? "Erro ao comprar tema");
+        return;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        coins: result.coins ?? prev.coins,
+        unlockedThemes: result.unlockedThemes ?? prev.unlockedThemes,
+      }));
+      toast.success(
+        result.alreadyOwned
+          ? `Tema ${theme.name} já estava desbloqueado`
+          : `Tema ${theme.name} desbloqueado!`,
+      );
+      notifyUnlockedAchievements(result.unlockedAchievements);
+      notifyUnlockedThemes(result.newlyUnlockedThemes);
+      void syncSidebarStats();
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Erro ao comprar tema",
+      );
+    } finally {
+      setPurchasingTheme(null);
+    }
+  }
+
   async function handleBuyFreeze() {
     setBuyingFreeze(true);
     try {
@@ -354,7 +397,7 @@ export default function LojaPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="theme-preview-title"
-            className={`max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[28px] border border-white/20 bg-(--bgcard) p-5 shadow-2xl ${previewThemeClass}`}
+            className={`max-h-[90dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[28px] border border-(--subbackground) bg-(--bgcard) p-5 text-(--text) shadow-2xl ${previewThemeClass}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -653,6 +696,7 @@ export default function LojaPage() {
               const secretLocked = Boolean(theme.secret && !unlocked);
               const previewAvailable = canPreviewTheme(theme.id, state);
               const isPaidTheme = Boolean(theme.purchaseOnly && theme.priceCoins);
+              const buyingPaidTheme = isPaidTheme && !unlocked;
               const levelsRemaining = Math.max(
                 0,
                 theme.requiredLevel - state.level,
@@ -729,7 +773,7 @@ export default function LojaPage() {
                         aria-label={
                           previewAvailable ? "Visualizar tema" : "Preview bloqueado"
                         }
-                        className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-(--subbackground) px-3 py-2.5 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground) disabled:cursor-not-allowed disabled:opacity-50"
+                        className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-(--subbackground) px-3 py-2.5 text-sm font-semibold text-(--text) transition hover:bg-(--subbackground) disabled:cursor-not-allowed disabled:opacity-50 ${buyingPaidTheme ? "col-span-2" : ""}`}
                       >
                         {previewAvailable ? (
                           <Eye className="h-4 w-4" aria-hidden />
@@ -742,21 +786,36 @@ export default function LojaPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleEquipTheme(theme.id)}
+                        onClick={() => {
+                          if (buyingPaidTheme) {
+                            void handleBuyTheme(theme);
+                            return;
+                          }
+                          void handleEquipTheme(theme.id);
+                        }}
                         disabled={
-                          active || !unlocked || equippingTheme || loading
+                          active ||
+                          (!unlocked && !buyingPaidTheme) ||
+                          equippingTheme ||
+                          purchasingTheme !== null ||
+                          loading ||
+                          (buyingPaidTheme &&
+                            !state.isAdmin &&
+                            state.coins < (theme.priceCoins ?? 0))
                         }
-                        className={`inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"}`}
+                        className={`inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full px-4 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${active ? "bg-(--primary)" : "bg-gradient-to-r from-(--primary) to-(--secondary)"} ${buyingPaidTheme ? "col-span-2" : ""}`}
                       >
-                        {equippingTheme
-                          ? "Equipando..."
-                          : active
-                            ? "Equipado"
-                            : unlocked
-                              ? "Equipar"
-                              : isPaidTheme
-                                ? `${theme.priceCoins} moedas`
-                                : `Nível ${theme.requiredLevel}`}
+                        {purchasingTheme === theme.id
+                          ? "Comprando..."
+                          : equippingTheme && !buyingPaidTheme
+                            ? "Equipando..."
+                            : active
+                              ? "Equipado"
+                              : unlocked
+                                ? "Equipar"
+                                : buyingPaidTheme
+                                  ? `Comprar por ${theme.priceCoins} moedas`
+                                  : `Nível ${theme.requiredLevel}`}
                       </button>
                     </div>
                   </div>
