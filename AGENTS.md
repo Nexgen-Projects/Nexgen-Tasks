@@ -130,6 +130,20 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - Mobile: avatar `shrink-0`, textos `min-w-0 flex-1`, e-mail `truncate`, métricas em `grid-cols-2` com `tabular-nums` e conquistas em uma coluna em `375x667`, sem overflow horizontal.
 - `GamificationProgress` permanece na Sidebar; o perfil usa a versão integrada da vitrine (nível, XP, sequência, moedas e extrato).
 
+### Sistema de Amigos
+
+- Modelo `Friendship` mapeado para `friendship` (`requester_id`, `addressee_id`, `status`, `created_at`, `updated_at`, `accepted_at`). Migration estrutural e idempotente em `prisma/migrations/20261130_add_friendship.sql`, aplicada manualmente no DBeaver após backup; sem seed.
+- `status` só aceita `pending` e `accepted` (CHECK). `CHECK requester_id <> addressee_id` bloqueia auto-amizade. FKs com `ON DELETE CASCADE`.
+- O índice único canônico `(LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id))` impede convites duplicados bidirecionais direto no banco. O `@@unique([requesterId, addresseeId])` do Prisma cobre o par na ordem exata.
+- Convite cruzado (B já convidou A e A convida B) é aceito automaticamente dentro de transação, com `accepted_at`; violação de unicidade é tratada de forma idempotente.
+- Regras puras em `src/lib/friends.ts` (busca mínima de 3 caracteres, limite de 10, par canônico, relacionamento e resumo). Consultas em `src/lib/friends-data.ts` (`loadFriendsOverview`, `loadFriendsSummary`, `searchUsersForFriendship`, `loadFriendProfile`).
+- APIs: `GET /api/friends`, `GET /api/friends/search?q=`, `POST /api/friends/requests`, `PATCH|DELETE /api/friends/requests/[id]` e `DELETE /api/friends/[id]`. Todas usam `getUsuarioId()`; nunca aceitam identidade pelo corpo. A busca é só por `name` e não expõe e-mail, role, moedas ou XP de terceiros.
+- Perfil do amigo em `/friends/[id]` só renderiza com amizade `accepted`; caso contrário `notFound()` (404). Reutiliza `ProfileShowcase` com `isOwner={false}`, que oculta e-mail, `ADMIN`, tipo de conta, moedas, extrato e "Membro desde".
+- `/friends` concentra busca, abas Amigos/Solicitações, `ConfirmModal` para desfazer amizade e travas de duplo clique. `/amigos` redireciona para `/friends`.
+- O acesso fica no card **Amigos** do `/profile` (contador + badge de solicitações pendentes) e no `MobileHeader`. **Nenhum link novo na `Sidebar.tsx`**.
+- Avatar de terceiros vem de `next_auth_user.image` (fallback `Usuario.foto_perfil` e ícone `User`); o e-mail é usado só internamente e nunca retornado.
+- Botões principais usam `bg-[var(--button)] text-white`; destrutivos usam `bg-[var(--buttonRed)] text-[var(--buttonRedText)]`, mantendo contraste nos 12 temas.
+
 ### Anotações
 
 - Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Lista em `/notes`; criação em `/notes/new` e edição em `/notes/[id]`.

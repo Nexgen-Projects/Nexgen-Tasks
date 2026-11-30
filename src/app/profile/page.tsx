@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import MobileNavigation from "@/components/MobileNavigation";
 import { authOptions } from "@/lib/auth";
+import { loadFriendsSummary } from "@/lib/friends-data";
 import { buildGamificationStats } from "@/lib/gamification";
 import { prisma } from "@/lib/prisma";
 import {
@@ -44,7 +45,10 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
-  const showcase = await loadProfileShowcase(usuario.id_usuario);
+  const [showcase, friendsSummary] = await Promise.all([
+    loadProfileShowcase(usuario.id_usuario),
+    loadFriendsSummary(usuario.id_usuario),
+  ]);
   const gamification = buildGamificationStats({
     streakCount: usuario.streakCount,
     longestStreak: usuario.longestStreak,
@@ -85,6 +89,7 @@ export default async function ProfilePage() {
         achievements={showcase.achievements}
         timeZone={timeZone}
         memberSince={usuario.data_criacao?.toISOString() ?? null}
+        friendsSummary={friendsSummary}
       />
     </>
   );

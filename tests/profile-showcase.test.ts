@@ -117,6 +117,11 @@ describe("estrutura da vitrine social", () => {
     assert.match(showcase, /isOwner = true/);
     assert.match(showcase, /isOwner && user\.email/);
     assert.match(showcase, /isOwner && user\.isAdmin/);
+    assert.match(showcase, /isOwner && memberSinceLabel/);
+    assert.match(
+      showcase,
+      /\{isOwner && \(\s*<div className="mt-3 flex flex-wrap items-center justify-between gap-2">/,
+    );
     assert.match(showcase, /resolvedCoinHistoryHref/);
     assert.match(showcase, /Tema ativo: \{theme\.name\}/);
     assert.match(showcase, /Vitrine de conquistas/);

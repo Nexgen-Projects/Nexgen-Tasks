@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { Lock, LogOut, Trash2 } from "lucide-react";
+import { ArrowRight, Lock, LogOut, Trash2, Users } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -22,6 +23,7 @@ type ProfileClientProps = {
   achievements: FeaturedAchievement[];
   timeZone: string;
   memberSince: string | null;
+  friendsSummary: { friends: number; incoming: number };
 };
 
 export default function ProfileClient({
@@ -31,6 +33,7 @@ export default function ProfileClient({
   achievements,
   timeZone,
   memberSince,
+  friendsSummary,
 }: ProfileClientProps) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -101,6 +104,46 @@ export default function ProfileClient({
           memberSince={memberSince}
           isOwner
         />
+
+        <section className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
+                <Users
+                  className="w-5 h-5 shrink-0 text-[var(--primary)]"
+                  aria-hidden
+                />
+                Amigos
+              </h3>
+              <p className="mt-1 text-sm text-[var(--subText)]">
+                {friendsSummary.friends === 0
+                  ? "Você ainda não tem amigos por aqui."
+                  : `${friendsSummary.friends} ${
+                      friendsSummary.friends === 1 ? "amigo" : "amigos"
+                    } na sua rede.`}
+                {friendsSummary.incoming > 0 &&
+                  ` ${friendsSummary.incoming} ${
+                    friendsSummary.incoming === 1
+                      ? "solicitação pendente"
+                      : "solicitações pendentes"
+                  }.`}
+              </p>
+            </div>
+
+            <Link
+              href="/friends"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full bg-[var(--button)] px-4 py-2 text-sm font-bold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+            >
+              {friendsSummary.incoming > 0 && (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--background)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--text)] tabular-nums">
+                  {friendsSummary.incoming}
+                </span>
+              )}
+              Gerenciar amigos
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+            </Link>
+          </div>
+        </section>
 
         {isCredentialsUser && (
           <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md">
