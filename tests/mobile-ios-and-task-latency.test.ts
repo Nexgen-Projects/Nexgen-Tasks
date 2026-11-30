@@ -191,6 +191,22 @@ describe("navegação mobile e layout iOS", () => {
     assert.match(sidebar, /lg:hidden/);
   });
 
+  it("compacta a sidebar e usa scrollbar discreta", () => {
+    const sidebar = readSource("src/components/Sidebar.tsx");
+    const css = readSource("src/app/globals.css");
+
+    assert.match(
+      sidebar,
+      /sidebar-scroll flex-1 space-y-3 overflow-y-auto px-3 py-2/,
+    );
+    assert.match(sidebar, /rounded-xl px-3 py-1\.5/);
+    assert.match(sidebar, /px-4 py-3/);
+    assert.match(css, /\.sidebar-scroll\s*\{/);
+    assert.match(css, /scrollbar-width: thin/);
+    assert.match(css, /\.sidebar-scroll::-webkit-scrollbar\s*\{/);
+    assert.match(css, /\.sidebar-scroll::-webkit-scrollbar-thumb\s*\{/);
+  });
+
   it("mantém avatar e e-mail longos dentro do card de perfil", () => {
     const profile = readSource("src/app/profile/page.tsx");
 

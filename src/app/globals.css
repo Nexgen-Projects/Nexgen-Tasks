@@ -368,6 +368,25 @@ main {
   border-radius: 4px;
 }
 
+/* Sidebar: barra discreta somente quando o conteúdo exceder a altura */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--subbackground) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--subbackground);
+  border-radius: 3px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary);
+}
+
 /* Gradient text utility */
 .gradient-text {
   background: linear-gradient(to bottom, var(--primary), var(--secondary));
