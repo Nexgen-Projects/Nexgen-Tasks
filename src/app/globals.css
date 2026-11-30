@@ -9,7 +9,7 @@
   --subbackground: #d8e6f3;
   --bgcard: #ffffff;
   --text: #0f2740;
-  --subText: #4c6a85;
+  --subText: #4a6782;
   --button: #17466c;
   --buttonRed: #ff0000;
   --buttonRedText: #000000;
@@ -232,6 +232,102 @@
   --heatmap-protected: #0369a1;
 }
 
+[data-theme="paper"],
+.theme-paper {
+  --primary: #9a3412;
+  --secondary: #78350f;
+  --background: #f7f4ee;
+  --background-2: #efe9dd;
+  --subbackground: #e3dbcc;
+  --bgcard: #fffdf8;
+  --text: #1c1917;
+  --subText: #57534e;
+  --button: #7c2d12;
+  --buttonRed: #b91c1c;
+  --buttonRedText: #ffffff;
+  --taskcompleted: #ded5c4;
+  --foreground: #1c1917;
+  --heatmap-0: #e3dbcc;
+  --heatmap-1: #fde68a;
+  --heatmap-2: #f59e0b;
+  --heatmap-3: #b45309;
+  --heatmap-4: #78350f;
+  --heatmap-border: rgba(28, 25, 23, 0.08);
+  --heatmap-protected: #0369a1;
+}
+
+[data-theme="forest"],
+.theme-forest {
+  --primary: #4ade80;
+  --secondary: #fbbf24;
+  --background: #06140e;
+  --background-2: #0a1f15;
+  --subbackground: #13301f;
+  --bgcard: #0b1b12;
+  --text: #f0fdf4;
+  --subText: #b9e6c8;
+  --button: #14532d;
+  --buttonRed: #f87171;
+  --buttonRedText: #000000;
+  --taskcompleted: #1c3d2a;
+  --foreground: #f0fdf4;
+  --heatmap-0: #13301f;
+  --heatmap-1: #14532d;
+  --heatmap-2: #15803d;
+  --heatmap-3: #22c55e;
+  --heatmap-4: #86efac;
+  --heatmap-border: rgba(240, 253, 244, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
+[data-theme="ruby"],
+.theme-ruby {
+  --primary: #fb7185;
+  --secondary: #fda4af;
+  --background: #16060a;
+  --background-2: #240a12;
+  --subbackground: #3a1020;
+  --bgcard: #200810;
+  --text: #fff1f2;
+  --subText: #fecdd3;
+  --button: #7f1d1d;
+  --buttonRed: #fca5a5;
+  --buttonRedText: #000000;
+  --taskcompleted: #4c1d24;
+  --foreground: #fff1f2;
+  --heatmap-0: #3a1020;
+  --heatmap-1: #7f1d1d;
+  --heatmap-2: #b91c1c;
+  --heatmap-3: #ef4444;
+  --heatmap-4: #fda4af;
+  --heatmap-border: rgba(255, 241, 242, 0.08);
+  --heatmap-protected: #38bdf8;
+}
+
+[data-theme="ocean"],
+.theme-ocean {
+  --primary: #22d3ee;
+  --secondary: #fb923c;
+  --background: #04121f;
+  --background-2: #071c2e;
+  --subbackground: #0f2f47;
+  --bgcard: #081a2b;
+  --text: #ecfeff;
+  --subText: #a5d8e8;
+  --button: #155e75;
+  --buttonRed: #f87171;
+  --buttonRedText: #000000;
+  --taskcompleted: #123a52;
+  --foreground: #ecfeff;
+  --heatmap-0: #0f2f47;
+  --heatmap-1: #164e63;
+  --heatmap-2: #0e7490;
+  --heatmap-3: #06b6d4;
+  --heatmap-4: #a5f3fc;
+  --heatmap-border: rgba(236, 254, 255, 0.08);
+  --heatmap-protected: #fbbf24;
+}
+
 [data-theme="eclipse"],
 .theme-eclipse {
   --primary: #fbbf24;
@@ -309,6 +405,21 @@
 [data-theme="eclipse"] .text-white[class*="bg-[var(--primary)]"],
 [data-theme="eclipse"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
 [data-theme="eclipse"] .text-white[class*="bg-(--primary)"],
+[data-theme="forest"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="forest"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="forest"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="forest"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="forest"] .text-white[class*="bg-(--primary)"],
+[data-theme="ruby"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="ruby"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="ruby"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="ruby"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="ruby"] .text-white[class*="bg-(--primary)"],
+[data-theme="ocean"] .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="ocean"] .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+[data-theme="ocean"] .text-white[class*="bg-[var(--primary)]"],
+[data-theme="ocean"] .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+[data-theme="ocean"] .text-white[class*="bg-(--primary)"],
 .theme-aurora .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
 .theme-aurora .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
 .theme-aurora .text-white[class*="bg-[var(--primary)]"],
@@ -323,7 +434,22 @@
 .theme-eclipse .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
 .theme-eclipse .text-white[class*="bg-[var(--primary)]"],
 .theme-eclipse .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
-.theme-eclipse .text-white[class*="bg-(--primary)"] {
+.theme-eclipse .text-white[class*="bg-(--primary)"],
+.theme-forest .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-forest .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-forest .text-white[class*="bg-[var(--primary)]"],
+.theme-forest .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-forest .text-white[class*="bg-(--primary)"],
+.theme-ruby .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-ruby .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-ruby .text-white[class*="bg-[var(--primary)]"],
+.theme-ruby .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-ruby .text-white[class*="bg-(--primary)"],
+.theme-ocean .text-white[class*="bg-gradient-to-r"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-ocean .text-white[class*="bg-gradient-to-br"][class*="from-[var(--primary)]"][class*="to-[var(--secondary)]"],
+.theme-ocean .text-white[class*="bg-[var(--primary)]"],
+.theme-ocean .text-white[class*="bg-gradient-to-r"][class*="from-(--primary)"][class*="to-(--secondary)"],
+.theme-ocean .text-white[class*="bg-(--primary)"] {
   background-color: var(--button);
   background-image: none;
 }
@@ -331,9 +457,15 @@
 [data-theme="aurora"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
 [data-theme="nebula"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
 [data-theme="eclipse"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+[data-theme="forest"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+[data-theme="ruby"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
+[data-theme="ocean"] .group:hover [class*="group-hover:bg-[var(--primary)]"],
 .theme-aurora .group:hover [class*="group-hover:bg-[var(--primary)]"],
 .theme-nebula .group:hover [class*="group-hover:bg-[var(--primary)]"],
-.theme-eclipse .group:hover [class*="group-hover:bg-[var(--primary)]"] {
+.theme-eclipse .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-forest .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-ruby .group:hover [class*="group-hover:bg-[var(--primary)]"],
+.theme-ocean .group:hover [class*="group-hover:bg-[var(--primary)]"] {
   background-color: var(--button);
 }
 

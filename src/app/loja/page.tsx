@@ -5,7 +5,10 @@ import {
   BrainCircuit,
   Coins,
   Eye,
+  FileText,
+  Gem,
   History,
+  Leaf,
   Lock,
   MoonStar,
   Shield,
@@ -13,6 +16,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  Waves,
   X,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
@@ -648,6 +652,7 @@ export default function LojaPage() {
                 (!state.currentTheme && theme.id === "default");
               const secretLocked = Boolean(theme.secret && !unlocked);
               const previewAvailable = canPreviewTheme(theme.id, state);
+              const isPaidTheme = Boolean(theme.purchaseOnly && theme.priceCoins);
               const levelsRemaining = Math.max(
                 0,
                 theme.requiredLevel - state.level,
@@ -681,7 +686,9 @@ export default function LojaPage() {
                             ? "Desbloqueado"
                             : secretLocked
                               ? "SECRETO"
-                              : "Bloqueado"}
+                              : isPaidTheme
+                                ? "À venda"
+                                : "Bloqueado"}
                       </span>
                     </div>
                     <h3 className="mt-4 text-xl font-bold text-(--text)">
@@ -695,8 +702,15 @@ export default function LojaPage() {
                   </div>
                   <div className="mt-4">
                     <div className="rounded-2xl bg-(--subbackground) p-3 text-sm text-(--subText)">
-                      <p>Nível {theme.requiredLevel}</p>
-                      {!unlocked && (
+                      {isPaidTheme ? (
+                        <p className="inline-flex items-center gap-1.5 font-semibold text-(--text)">
+                          <Coins className="h-4 w-4 text-amber-500" aria-hidden />
+                          {theme.priceCoins} moedas
+                        </p>
+                      ) : (
+                        <p>Nível {theme.requiredLevel}</p>
+                      )}
+                      {!unlocked && !isPaidTheme && (
                         <p className="mt-1 text-amber-500">
                           Faltam {levelsRemaining}{" "}
                           {levelsRemaining === 1 ? "nível" : "níveis"}.
@@ -740,7 +754,9 @@ export default function LojaPage() {
                             ? "Equipado"
                             : unlocked
                               ? "Equipar"
-                              : `Nível ${theme.requiredLevel}`}
+                              : isPaidTheme
+                                ? `${theme.priceCoins} moedas`
+                                : `Nível ${theme.requiredLevel}`}
                       </button>
                     </div>
                   </div>
@@ -789,6 +805,26 @@ const themeDetails = {
     description:
       "Champagne claro, branco suave e detalhes dourados para um visual elegante.",
     icon: <Sparkles className="h-6 w-6" aria-hidden />,
+  },
+  paper: {
+    description:
+      "Papel quente e tinta terracota para uma leitura confortável em ambientes claros.",
+    icon: <FileText className="h-6 w-6" aria-hidden />,
+  },
+  forest: {
+    description:
+      "Verde-pinheiro profundo com musgo luminoso e detalhes âmbar da floresta.",
+    icon: <Leaf className="h-6 w-6" aria-hidden />,
+  },
+  ruby: {
+    description:
+      "Vinho profundo com rosa cereja e reflexos de rubi para um visual intenso.",
+    icon: <Gem className="h-6 w-6" aria-hidden />,
+  },
+  ocean: {
+    description:
+      "Azul-petróleo profundo com ciano e coral, inspirado no oceano aberto.",
+    icon: <Waves className="h-6 w-6" aria-hidden />,
   },
   eclipse: {
     description:

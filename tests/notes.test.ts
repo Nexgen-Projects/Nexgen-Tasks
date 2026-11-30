@@ -366,6 +366,10 @@ describe("contraste das cores das anotações", () => {
       "nebula",
       "dracula",
       "gold",
+      "paper",
+      "forest",
+      "ruby",
+      "ocean",
       "eclipse",
     ];
 
