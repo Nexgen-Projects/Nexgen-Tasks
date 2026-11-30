@@ -53,6 +53,8 @@ model Usuario {
   achievements UserAchievement[]
   notificationSettings NotificationSettings?
   notificationDeliveries NotificationDelivery[]
+  friendRequestsSent     Friendship[] @relation("FriendshipRequester")
+  friendRequestsReceived Friendship[] @relation("FriendshipAddressee")
 
   @@map("usuario")
 }
@@ -242,6 +244,28 @@ model CoinTransaction {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("coin_transaction")
+}
+
+// ========== SISTEMA DE AMIGOS ==========
+// Par canônico (LEAST/GREATEST) é garantido por índice único no SQL da
+// migration; o @@unique abaixo cobre apenas o par na ordem exata.
+
+model Friendship {
+  id          String    @id @default(uuid()) @db.Uuid
+  requesterId Int       @map("requester_id")
+  addresseeId Int       @map("addressee_id")
+  status      String    @default("pending")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  acceptedAt  DateTime? @map("accepted_at")
+
+  requester Usuario @relation("FriendshipRequester", fields: [requesterId], references: [id_usuario], onDelete: Cascade)
+  addressee Usuario @relation("FriendshipAddressee", fields: [addresseeId], references: [id_usuario], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status, createdAt(sort: Desc)])
+  @@index([requesterId, status, createdAt(sort: Desc)])
+  @@map("friendship")
 }
 
 // ========== TABELAS NOVAS (NextAuth) ==========
