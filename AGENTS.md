@@ -121,6 +121,15 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - `usuario.unlockedThemes` (String[]) e `currentTheme` persistem o acesso e a escolha. CSS em `src/app/globals.css` com blocos `[data-theme="<id>"], .theme-<id>`; `Providers.tsx` usa `ThemeProvider` e `ThemeSync`. Equipar `default` preserva o modo escuro; tema inválido cai para `default`.
 - Contraste validado por teste em todos os 12 temas para `--text`/`--subText`, matriz completa de tokens nos temas novos e cores de anotação com `color-mix()` de 16%. Overrides de botão com texto branco cobrem `gold`, `aurora`, `nebula`, `eclipse`, `forest`, `ruby` e `ocean`. Nenhuma migration foi necessária.
 
+### Perfil / Vitrine social
+
+- `/profile` é um server component com `export const dynamic = "force-dynamic"` que resolve a sessão, carrega `usuario` e chama `loadProfileShowcase` (`src/lib/profile-showcase-data.ts`). A parte interativa (senha, exclusão e logout) fica em `src/app/profile/_components/ProfileClient.tsx`.
+- `src/components/profile/ProfileShowcase.tsx` é reutilizável no futuro perfil de amigos. A prop `isOwner` (default `true`) controla apenas e-mail, badge `ADMIN`, tipo de conta, link do extrato e CTAs de conquistas; avatar, nome, tema ativo, métricas e vitrine permanecem públicos.
+- A vitrine usa `user_achievement.unlocked_at` + `achievement.rarity`, sem migration e sem coluna `featured_achievements`: até 6 conquistas desbloqueadas, ordenadas por raridade (`lendaria > epica > rara > comum`) e depois por `unlockedAt desc` (`selectFeaturedAchievements` em `src/lib/profile-showcase.ts`).
+- O tema ativo vem de `resolveProfileTheme(usuario.currentTheme)` com fallback `default`. Badge, métricas e textos usam apenas `--bgcard`, `--subbackground`, `--background`, `--text`, `--subText` e `--primary`; sem `text-white` nem emojis. `AchievementIcon` continua sendo o único mapeamento de ícones de conquista e `ThemeIcon` mapeia os 12 temas para `lucide-react`.
+- Mobile: avatar `shrink-0`, textos `min-w-0 flex-1`, e-mail `truncate`, métricas em `grid-cols-2` com `tabular-nums` e conquistas em uma coluna em `375x667`, sem overflow horizontal.
+- `GamificationProgress` permanece na Sidebar; o perfil usa a versão integrada da vitrine (nível, XP, sequência, moedas e extrato).
+
 ### Anotações
 
 - Rota canônica `/notes`, com alias `/anotacoes` redirecionando para ela. Lista em `/notes`; criação em `/notes/new` e edição em `/notes/[id]`.

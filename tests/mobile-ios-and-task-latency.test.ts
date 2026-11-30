@@ -211,12 +211,12 @@ describe("navegação mobile e layout iOS", () => {
   });
 
   it("mantém avatar e e-mail longos dentro do card de perfil", () => {
-    const profile = readSource("src/app/profile/page.tsx");
+    const profile = readSource("src/components/profile/ProfileShowcase.tsx");
 
     assert.match(profile, /w-16 h-16 shrink-0 rounded-full/);
     assert.match(profile, /min-w-0 flex-1/);
     assert.match(profile, /<Mail className="h-4 w-4 shrink-0"/);
-    assert.match(profile, /<span className="truncate">\{session\?\.user\?\.email\}<\/span>/);
+    assert.match(profile, /<span className="truncate">\{user\.email\}<\/span>/);
   });
 
   it("rola o preview da Loja dentro da viewport segura do iOS", () => {
