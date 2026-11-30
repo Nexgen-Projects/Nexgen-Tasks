@@ -8,7 +8,7 @@ import {
   isValidUuid,
 } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
-import { isThemeUnlocked, THEME_CATALOG } from "@/lib/themes";
+import { isThemeUnlocked, THEME_CATALOG, findTheme } from "@/lib/themes";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
 
@@ -45,6 +45,164 @@ async function syncAfterShopPurchase(
     unlockedAchievements,
     newlyUnlockedThemes,
   };
+}
+
+export async function purchaseTheme(themeId: string, purchaseUuid: string) {
+  const id_usuario = await getUsuarioId();
+  if (!id_usuario) {
+    return { success: false as const, error: "Não autorizado" };
+  }
+
+  if (!isValidUuid(purchaseUuid)) {
+    return {
+      success: false as const,
+      error: "Identificador de compra inválido",
+    };
+  }
+
+  const theme = findTheme(themeId);
+  if (!theme || !theme.purchaseOnly || !theme.priceCoins) {
+    return {
+      success: false as const,
+      error: "Este tema não está disponível para compra",
+    };
+  }
+
+  const adminModeCookie =
+    (await cookies()).get("admin_mode_enabled")?.value === "true";
+
+  const cost = theme.priceCoins;
+  // Chave determinística: um tema cosmético só pode ser comprado uma vez.
+  const idempotencyKey = `purchase:${id_usuario}:theme:${theme.id}`;
+
+  try {
+    const txResult = await prisma.$transaction(async (tx) => {
+      const usuario = await tx.usuario.findUnique({
+        where: { id_usuario },
+        select: {
+          coins: true,
+          xpPoints: true,
+          role: true,
+          unlockedThemes: true,
+        },
+      });
+
+      if (!usuario) return null;
+
+      // Revalidação dentro da transação: nunca cobra um tema já desbloqueado.
+      if (usuario.unlockedThemes.includes(theme.id)) {
+        return {
+          coins: usuario.coins,
+          xpPoints: usuario.xpPoints,
+          unlockedThemes: usuario.unlockedThemes,
+          alreadyOwned: true,
+        };
+      }
+
+      const isAdmin = usuario.role === "USER_ADMIN" && adminModeCookie;
+
+      if (isAdmin) {
+        const claimed = await claimAdminOperationInTx(
+          tx,
+          id_usuario,
+          purchaseUuid,
+          `theme-${theme.id}`,
+          `Resgate admin: Tema ${theme.name}`,
+        );
+
+        if (!claimed) {
+          const fresh = await tx.usuario.findUnique({
+            where: { id_usuario },
+            select: { coins: true, xpPoints: true, unlockedThemes: true },
+          });
+          return {
+            coins: fresh?.coins ?? usuario.coins,
+            xpPoints: fresh?.xpPoints ?? usuario.xpPoints,
+            unlockedThemes: fresh?.unlockedThemes ?? usuario.unlockedThemes,
+            alreadyOwned: true,
+          };
+        }
+
+        const updated = await tx.usuario.update({
+          where: { id_usuario },
+          data: { unlockedThemes: { push: theme.id } },
+          select: { coins: true, xpPoints: true, unlockedThemes: true },
+        });
+
+        return { ...updated, alreadyOwned: false };
+      }
+
+      const debit = await debitCoinsInTxWithResult(
+        tx,
+        id_usuario,
+        cost,
+        idempotencyKey,
+        {
+          referenceType: "shop_item",
+          referenceId: `theme-${theme.id}`,
+          description: `Compra: Tema ${theme.name}`,
+        },
+      );
+
+      if (!debit.applied) {
+        const fresh = await tx.usuario.findUnique({
+          where: { id_usuario },
+          select: { coins: true, xpPoints: true, unlockedThemes: true },
+        });
+        const unlockedThemes =
+          fresh?.unlockedThemes ?? usuario.unlockedThemes;
+
+        return {
+          coins: fresh?.coins ?? debit.balance,
+          xpPoints: fresh?.xpPoints ?? usuario.xpPoints,
+          unlockedThemes,
+          alreadyOwned: unlockedThemes.includes(theme.id),
+        };
+      }
+
+      const updated = await tx.usuario.update({
+        where: { id_usuario },
+        data: {
+          unlockedThemes: { push: theme.id },
+          totalShopPurchases: { increment: 1 },
+        },
+        select: { xpPoints: true, unlockedThemes: true },
+      });
+
+      return {
+        coins: debit.balance,
+        xpPoints: updated.xpPoints,
+        unlockedThemes: updated.unlockedThemes,
+        alreadyOwned: false,
+      };
+    });
+
+    if (!txResult) {
+      return { success: false as const, error: "Usuário não encontrado" };
+    }
+
+    const { coins, xpPoints, unlockedAchievements, newlyUnlockedThemes } =
+      await syncAfterShopPurchase(
+        id_usuario,
+        txResult.coins,
+        txResult.xpPoints,
+      );
+
+    return {
+      success: true as const,
+      coins,
+      xpPoints,
+      unlockedThemes: txResult.unlockedThemes,
+      alreadyOwned: txResult.alreadyOwned,
+      unlockedAchievements,
+      newlyUnlockedThemes,
+    };
+  } catch (error) {
+    if (error instanceof InsufficientCoinsError) {
+      return { success: false as const, error: "Moedas insuficientes" };
+    }
+    throw error;
+  }
 }
 
 export async function equipTheme(theme: string) {

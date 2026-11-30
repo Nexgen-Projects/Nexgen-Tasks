@@ -226,7 +226,7 @@ describe("navegação mobile e layout iOS", () => {
     assert.match(shop, /height: "100dvh"/);
     assert.match(shop, /safe-area-inset-top/);
     assert.match(shop, /safe-area-inset-bottom/);
-    assert.match(shop, /max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain/);
+    assert.match(shop, /max-h-\[90dvh\] w-full max-w-3xl overflow-y-auto overscroll-contain/);
     assert.match(shop, /role="dialog"/);
     assert.match(shop, /aria-modal="true"/);
   });

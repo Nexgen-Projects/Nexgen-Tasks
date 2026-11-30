@@ -40,6 +40,12 @@ function readCssVariable(block: string, name: string) {
 }
 
 function readThemeBlock(css: string, themeId: string) {
+  if (themeId === "default") {
+    const match = css.match(/:root\s*\{([\s\S]*?)\}/);
+    assert.ok(match, "Bloco :root ausente");
+    return match[1];
+  }
+
   const start = css.indexOf(`[data-theme="${themeId}"]`);
   assert.ok(start >= 0, `Bloco CSS do tema ${themeId} ausente`);
   const nextTheme = [...css.matchAll(/\[data-theme="([^"]+)"\],\r?\n\.theme-\1\s*\{/g)]
@@ -51,7 +57,7 @@ function readThemeBlock(css: string, themeId: string) {
 }
 
 describe("catálogo de temas", () => {
-  it("contém os oito temas com os níveis aprovados", () => {
+  it("contém os doze temas com os níveis e preços aprovados", () => {
     assert.deepEqual(THEME_CATALOG, [
       { id: "default", name: "Padrão", requiredLevel: 1 },
       { id: "dracula", name: "Drácula", requiredLevel: 3 },
@@ -60,6 +66,34 @@ describe("catálogo de temas", () => {
       { id: "cyberpunk", name: "Cyberpunk", requiredLevel: 8 },
       { id: "nebula", name: "Nebulosa", requiredLevel: 10 },
       { id: "gold", name: "Dourado", requiredLevel: 12 },
+      {
+        id: "paper",
+        name: "Papel",
+        requiredLevel: 1,
+        priceCoins: 400,
+        purchaseOnly: true,
+      },
+      {
+        id: "forest",
+        name: "Floresta",
+        requiredLevel: 1,
+        priceCoins: 600,
+        purchaseOnly: true,
+      },
+      {
+        id: "ruby",
+        name: "Rubi",
+        requiredLevel: 1,
+        priceCoins: 900,
+        purchaseOnly: true,
+      },
+      {
+        id: "ocean",
+        name: "Oceano Profundo",
+        requiredLevel: 1,
+        priceCoins: 1200,
+        purchaseOnly: true,
+      },
       { id: "eclipse", name: "Eclipse Solar", requiredLevel: 15, secret: true },
     ]);
   });
@@ -104,12 +138,32 @@ describe("isThemeUnlocked", () => {
       false,
     );
   });
+
+  it("libera temas de compra somente pelo registro em unlockedThemes", () => {
+    assert.equal(isThemeUnlocked("paper", { level: 1, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("paper", { level: 99, unlockedThemes: [] }), false);
+    assert.equal(
+      isThemeUnlocked("paper", { level: 1, unlockedThemes: ["paper"] }),
+      true,
+    );
+    assert.equal(isThemeUnlocked("forest", { level: 99, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("ruby", { level: 99, unlockedThemes: [] }), false);
+    assert.equal(isThemeUnlocked("ocean", { level: 99, unlockedThemes: [] }), false);
+  });
 });
 
 describe("canPreviewTheme", () => {
   it("mantém preview disponível para temas não secretos bloqueados", () => {
     assert.equal(
       canPreviewTheme("dracula", { level: 1, unlockedThemes: [] }),
+      true,
+    );
+    assert.equal(
+      canPreviewTheme("paper", { level: 1, unlockedThemes: [] }),
+      true,
+    );
+    assert.equal(
+      canPreviewTheme("ocean", { level: 1, unlockedThemes: [] }),
       true,
     );
   });
@@ -181,10 +235,37 @@ describe("getNewlyUnlockedThemes", () => {
     assert.deepEqual(getNewlyUnlockedThemes(5, 5, []), []);
     assert.deepEqual(getNewlyUnlockedThemes(8, 7, []), []);
   });
+
+  it("nunca anuncia temas exclusivos de compra por progressão de nível", () => {
+    const unlockedByLevel = getNewlyUnlockedThemes(1, 20, []).map(
+      (theme) => theme.id,
+    );
+
+    assert.deepEqual(unlockedByLevel, [
+      "dracula",
+      "emerald",
+      "aurora",
+      "cyberpunk",
+      "nebula",
+      "gold",
+      "eclipse",
+    ]);
+    for (const paidTheme of ["paper", "forest", "ruby", "ocean"] as const) {
+      assert.equal(unlockedByLevel.includes(paidTheme), false);
+    }
+  });
 });
 
 describe("contraste dos novos temas", () => {
-  const expectedThemes = ["aurora", "nebula", "eclipse"] as const;
+  const expectedThemes = [
+    "aurora",
+    "nebula",
+    "eclipse",
+    "paper",
+    "forest",
+    "ruby",
+    "ocean",
+  ] as const;
 
   for (const themeId of expectedThemes) {
     it(`atinge contraste AA para textos e AAA para o botão ${themeId}`, () => {
@@ -218,6 +299,44 @@ describe("contraste dos novos temas", () => {
       );
     });
   }
+  it("mantém --text e --subText legíveis em todos os doze temas", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+    const allThemes = [
+      "default",
+      "dark",
+      "emerald",
+      "aurora",
+      "cyberpunk",
+      "nebula",
+      "dracula",
+      "gold",
+      "paper",
+      "forest",
+      "ruby",
+      "ocean",
+      "eclipse",
+    ] as const;
+
+    for (const themeId of allThemes) {
+      const block = readThemeBlock(css, themeId);
+      const text = readCssVariable(block, "text");
+      const subText = readCssVariable(block, "subText");
+
+      for (const surface of ["background", "background-2", "bgcard", "subbackground"] as const) {
+        const background = readCssVariable(block, surface);
+
+        for (const foreground of [text, subText]) {
+          assert.ok(
+            contrastRatio(foreground, background) >= 4.5,
+            `${themeId}: ${foreground} sobre ${background} precisa de pelo menos 4,5:1`,
+          );
+        }
+      }
+    }
+  });
 });
 
 describe("contraste do botão destrutivo", () => {
@@ -232,7 +351,7 @@ describe("contraste do botão destrutivo", () => {
       ),
     ];
 
-    assert.equal(tokens.length, 9);
+    assert.equal(tokens.length, 13);
     for (const token of tokens) {
       assert.ok(
         contrastRatio(token[2], token[1]) >= 4.5,
@@ -370,7 +489,15 @@ describe("contraste do tema Dourado", () => {
     assert.ok(start >= 0 && end > start);
     const block = css.slice(start, end);
 
-    for (const themeId of ["gold", "aurora", "nebula", "eclipse"]) {
+    for (const themeId of [
+      "gold",
+      "aurora",
+      "nebula",
+      "eclipse",
+      "forest",
+      "ruby",
+      "ocean",
+    ]) {
       assert.match(block, new RegExp(`\\[data-theme="${themeId}"\\] \\.text-white`));
       assert.match(block, new RegExp(`\\.theme-${themeId} \\.text-white`));
     }
@@ -456,18 +583,46 @@ describe("regras de servidor para temas", () => {
     assert.match(selectTheme, /isThemeUnlocked\(theme, usuario\)/);
   });
 
-  it("remove a compra de temas e apresenta o desbloqueio por nível na loja", () => {
+  it("compra apenas temas pagos, com chave determinística e sem cobrar duas vezes", () => {
     const actions = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/loja/actions.ts"),
       "utf8",
     );
+    const start = actions.indexOf("export async function purchaseTheme");
+    const end = actions.indexOf("export async function equipTheme", start);
+    assert.ok(start >= 0 && end > start);
+    const purchase = actions.slice(start, end);
+
+    assert.match(purchase, /findTheme\(themeId\)/);
+    assert.match(purchase, /theme\.purchaseOnly/);
+    assert.match(purchase, /theme\.priceCoins/);
+    assert.match(
+      purchase,
+      /purchase:\$\{id_usuario\}:theme:\$\{theme\.id\}/,
+    );
+    assert.match(purchase, /usuario\.unlockedThemes\.includes\(theme\.id\)/);
+    assert.match(purchase, /totalShopPurchases: \{ increment: 1 \}/);
+    assert.match(purchase, /claimAdminOperationInTx/);
+    assert.match(purchase, /InsufficientCoinsError/);
+  });
+
+  it("apresenta preço, bloqueia duplo clique e libera o preview no mobile", () => {
     const shop = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/loja/page.tsx"),
       "utf8",
     );
 
-    assert.doesNotMatch(actions, /purchaseTheme/);
-    assert.doesNotMatch(shop, /purchaseTheme|theme\.cost/);
+    assert.match(shop, /purchaseTheme/);
+    assert.match(shop, /purchasingTheme/);
+    assert.match(shop, /Comprar por \$\{theme\.priceCoins\} moedas/);
+    assert.match(shop, /max-h-\[90dvh\]/);
+    assert.match(shop, /overscroll-contain/);
+    assert.match(
+      shop,
+      /border-\(--subbackground\) bg-\(--bgcard\) p-5 text-\(--text\)/,
+    );
+    assert.doesNotMatch(shop, /border-white\/20/);
+    assert.match(shop, /canPreviewTheme\(theme\.id, state\)/);
     assert.match(shop, /THEME_CATALOG/);
     assert.match(shop, /isThemeUnlocked\(theme\.id, state\)/);
     assert.match(shop, /Faltam \{levelsRemaining\}/);
