@@ -45,6 +45,9 @@ model Usuario {
   // @deprecated totalXpSpent: parar de escrever, mantido para histórico
   coinTransactions CoinTransaction[]
   data_criacao DateTime? @default(now())
+  // Aceite dos Termos de Uso e da Politica de Privacidade
+  termsAcceptedAt DateTime? @map("terms_accepted_at")
+  termsVersion    String?   @map("terms_version")
   tarefas      Tarefa[]
   weeklyTasks  WeeklyTask[]
   backlogGoals BacklogGoal[]

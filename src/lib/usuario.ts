@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { TERMS_VERSION } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 export async function getOrCreateUsuario() {
@@ -28,6 +29,8 @@ export async function getOrCreateUsuario() {
         name: session.user.name ?? null,
         lastActiveAt: new Date(),
         role: roleToSet,
+        termsAcceptedAt: new Date(),
+        termsVersion: TERMS_VERSION,
       },
     });
   } else {

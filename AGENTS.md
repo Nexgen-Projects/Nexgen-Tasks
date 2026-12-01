@@ -158,6 +158,18 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - **`updated_at` só é atualizado pelo Prisma (`@updatedAt`); não existe trigger no banco.** Scripts SQL que alterarem notas diretamente precisam manter `updated_at` manualmente.
 - APIs: `GET/POST /api/notes` e `PATCH/DELETE /api/notes/[id]`. Todas filtram pelo `id_usuario` da sessão; PATCH retorna a nota atualizada e serializada.
 
+### Conformidade SaaS e LGPD
+
+- Páginas públicas `/termos` (Termos de Uso) e `/privacidade` (Política de Privacidade), indexáveis e acessíveis sem login. O alias `/sobre` redireciona para `/about`. As rotas entram em `src/app/sitemap.ts`.
+- Conteúdo centralizado em `src/lib/legal.ts` (`LEGAL_SERVICE_NAME`, `LEGAL_CONTACT_EMAIL`, `TERMS_VERSION`, `PRIVACY_VERSION`, `LEGAL_LAST_UPDATED`, `LEGAL_DOCUMENTS`, `getLegalDocument`). **Incremente a versão correspondente ao alterar o texto.**
+- `src/components/legal/LegalPageShell.tsx` é o shell compartilhado: navegação direta entre os dois documentos, retorno seguro para `/login` e `/`, tokens de tema (`--background`, `--bgcard`, `--subbackground`, `--text`, `--subText`, `--primary`), ícones `lucide-react` e zero emojis.
+- **As páginas legais não chamam `getServerSession`, `getUsuarioId` ou `getOrCreateUsuario`.** Isso garante acesso público e evita criar linha em `usuario` para visitantes ou crawlers.
+- Aceite persistido em `usuario.terms_accepted_at` (TIMESTAMP(3) NULL) e `usuario.terms_version` (TEXT NULL). Migration estrutural e idempotente em `prisma/migrations/20261201_add_terms_acceptance.sql`, aplicada manualmente no DBeaver após backup. **Sem backfill:** contas antigas ficam com `NULL` e não são bloqueadas.
+- Cadastro com credenciais: checkbox obrigatório na UI e validação `acceptedTerms === true` no `POST /api/auth/register` (HTTP 400 sem aceite). O `usuario` é gravado por `upsert` na mesma transação do `next_auth_user`, com `termsAcceptedAt` e `termsVersion`.
+- Google OAuth: `getOrCreateUsuario()` grava `termsAcceptedAt`/`termsVersion` **apenas no `create`** do primeiro acesso; contas já existentes só recebem `lastActiveAt`/`role`.
+- `/login` exibe aviso com links; `/about` e `/profile` exibem links para os dois documentos. **Nenhum item novo na `Sidebar.tsx`.**
+- `tests/legal.test.ts` cobre páginas públicas, ausência de sessão/banco, conteúdo mínimo, aceite, migration idempotente e registro no `npm test`.
+
 ### Modo Admin e ferramentas de teste
 
 - Autorização central em `src/lib/admin-auth.ts`: `requireAdminMode()` exige sessão, `Usuario.role === "USER_ADMIN"` e cookie exato `admin_mode_enabled=true`. Sem sessão retorna 401; role incorreto ou Modo Admin desligado retorna 403.

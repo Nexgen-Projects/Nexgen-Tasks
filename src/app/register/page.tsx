@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -19,10 +20,16 @@ export default function RegisterPage() {
     setLoading(true);
     setError("");
 
+    if (!acceptedTerms) {
+      setError("É necessário aceitar os Termos de Uso e a Política de Privacidade");
+      setLoading(false);
+      return;
+    }
+
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, acceptedTerms }),
     });
 
     const data = await res.json();
@@ -97,12 +104,49 @@ export default function RegisterPage() {
             </button>
           </div>
 
+          <div className="flex items-start gap-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--subbackground)]/40 p-3">
+            <input
+              id="accept-terms"
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              required
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+            />
+            <div className="min-w-0 text-sm leading-relaxed text-[var(--subText)]">
+              <label
+                htmlFor="accept-terms"
+                className="cursor-pointer font-medium text-[var(--text)]"
+              >
+                Li e aceito os Termos de Uso e a Política de Privacidade.
+              </label>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
+                <Link
+                  href="/termos"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--primary)] underline-offset-2 hover:underline"
+                >
+                  Ler Termos de Uso
+                </Link>
+                <Link
+                  href="/privacidade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--primary)] underline-offset-2 hover:underline"
+                >
+                  Ler Política de Privacidade
+                </Link>
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !acceptedTerms}
             className="w-full py-3 rounded-full font-bold text-white
               bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)]
-              hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50 transition-all"
+              hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 transition-all"
           >
             {loading ? "Criando..." : "Criar conta"}
           </button>
