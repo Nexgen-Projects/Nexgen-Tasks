@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   CalendarCheck,
   Coins,
+  Flame,
   History,
   ListChecks,
   Loader2,
@@ -48,6 +49,7 @@ const ICONS: Record<CoinTypeIcon, LucideIcon> = {
   history: History,
   package: Package,
   wrench: Wrench,
+  flame: Flame,
   coins: Coins,
 };
 

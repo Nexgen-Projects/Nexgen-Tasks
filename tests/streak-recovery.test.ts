@@ -256,3 +256,64 @@ describe("migration da restauração de ofensiva", () => {
     );
   });
 });
+
+describe("serviço e rota de restauração", () => {
+  it("o serviço roda em transação interativa com lock", () => {
+    const service = read("src/lib/streak-recovery-service.ts");
+    assert.match(service, /INTERACTIVE_TRANSACTION_OPTIONS/);
+    assert.match(service, /FOR UPDATE/);
+    assert.match(service, /debitCoinsInTxWithResult/);
+    assert.match(service, /type: "streak_recovery"/);
+    assert.match(service, /streakRecoveryIdempotencyKey/);
+    assert.match(service, /previousStreak: null/);
+    assert.match(service, /streakBrokenAt: null/);
+    assert.match(service, /streakHistory\.upsert/);
+    assert.match(service, /xpEarned: 0/);
+    assert.match(service, /protected: true/);
+    assert.match(service, /syncAchievementsInTx/);
+    assert.match(service, /lastActiveDay: missedDate/);
+    assert.doesNotMatch(service, /xpPoints: nextXpPoints/);
+  });
+
+  it("a rota exige sessão e mapeia os erros de domínio", () => {
+    const route = read("src/app/api/gamification/recover-streak/route.ts");
+    assert.match(route, /getUsuarioId/);
+    assert.match(route, /export const maxDuration = 30/);
+    assert.match(route, /status: 401/);
+    assert.match(route, /error\.status/);
+    assert.match(route, /console\.error/);
+    assert.match(route, /status: 500/);
+    assert.doesNotMatch(route, /searchParams|body|userId/);
+  });
+
+  it("o extrato ganha rótulo e ícone próprios", () => {
+    const history = read("src/lib/coin-history.ts");
+    assert.match(history, /streak_recovery/);
+    assert.match(history, /Restauração de ofensiva/);
+    assert.match(history, /\| "flame"/);
+
+    const component = read(
+      "src/app/loja/historico/_components/CoinHistory.tsx",
+    );
+    assert.match(component, /Flame/);
+    assert.match(component, /flame: Flame/);
+  });
+
+  it("o dashboard calcula a oferta sem escrever no banco", () => {
+    const dashboard = read("src/lib/dashboard.ts");
+    assert.match(dashboard, /resolveStreakRecovery/);
+    assert.match(dashboard, /toStreakRecoveryOffer/);
+    assert.match(dashboard, /streakRecovery,/);
+    assert.match(dashboard, /usuario\.previousStreak/);
+    assert.match(dashboard, /usuario\.streakFrozenUntil/);
+  });
+
+  it("o tipo de débito da restauração não conta como compra da Loja", () => {
+    const engine = read("src/lib/coins-engine.ts");
+    assert.match(
+      engine,
+      /CoinDebitType = "purchase" \| "admin_adjust" \| "streak_recovery"/,
+    );
+    assert.match(engine, /txType === "purchase" \? amount : 0/);
+  });
+});

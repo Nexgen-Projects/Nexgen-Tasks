@@ -20,6 +20,7 @@ export type CoinTypeIcon =
   | "history"
   | "package"
   | "wrench"
+  | "flame"
   | "coins";
 
 export interface CoinTypeMeta {
@@ -70,6 +71,7 @@ const COIN_TYPE_META: Record<string, CoinTypeMeta> = {
   level_up: { label: "Recompensa de nível", icon: "trending-up" },
   achievement: { label: "Conquista", icon: "trophy" },
   purchase: { label: "Compra na Loja", icon: "shopping-bag" },
+  streak_recovery: { label: "Restauração de ofensiva", icon: "flame" },
   grant_migration: { label: "Saldo inicial", icon: "history" },
   pack_purchase: { label: "Pacote de moedas", icon: "package" },
   admin_adjust: { label: "Ajuste administrativo", icon: "wrench" },
