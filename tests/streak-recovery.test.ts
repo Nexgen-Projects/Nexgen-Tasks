@@ -351,4 +351,11 @@ describe("card de restauração no dashboard", () => {
     assert.match(page, /<StreakRecoveryCard/);
     assert.match(page, /onRestored=\{summary\.reload\}/);
   });
+
+  it("documenta o recurso e a chave no AGENTS.md", () => {
+    const agents = read("AGENTS.md");
+    assert.match(agents, /### Restauração de ofensiva/);
+    assert.match(agents, /streak_recovery:\{userId\}:\{missedDay\}/);
+    assert.match(agents, /20261203_add_streak_recovery\.sql/);
+  });
 });
