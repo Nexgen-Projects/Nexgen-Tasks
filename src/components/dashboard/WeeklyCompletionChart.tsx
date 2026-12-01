@@ -33,7 +33,7 @@ export default function WeeklyCompletionChart({
       <div
         role="img"
         aria-label={`Tarefas concluídas por dia. ${summaryLabel}`}
-        className="flex h-48 items-end gap-2 sm:gap-3"
+        className="grid h-48 grid-cols-7 items-end gap-1 sm:gap-3"
       >
         {data.map((day) => {
           const isToday = day.date === today;
@@ -42,11 +42,11 @@ export default function WeeklyCompletionChart({
           return (
             <div
               key={day.date}
-              className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+              className="flex h-full min-w-0 flex-col items-center justify-end gap-1.5"
               title={`${weekdayLong(day.date)}: ${day.count}`}
             >
               <span
-                className={`text-xs font-bold ${day.count > 0 ? "text-[var(--text)]" : "text-[var(--subText)]"}`}
+                className={`text-[10px] font-bold leading-none sm:text-xs ${day.count > 0 ? "text-[var(--text)]" : "text-[var(--subText)]"}`}
                 aria-hidden
               >
                 {day.count}
@@ -62,7 +62,7 @@ export default function WeeklyCompletionChart({
                 />
               </div>
               <span
-                className={`text-xs capitalize ${isToday ? "font-bold text-[var(--primary)]" : "text-[var(--subText)]"}`}
+                className={`w-full truncate text-center text-[10px] leading-none capitalize sm:text-xs ${isToday ? "font-bold text-[var(--primary)]" : "text-[var(--subText)]"}`}
                 aria-hidden
               >
                 {isToday ? "Hoje" : weekdayShort(day.date)}
