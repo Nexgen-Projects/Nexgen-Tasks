@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { syncAchievements, syncAchievementsInTx } from "@/lib/achievements";
-import { COINS_PER_WEEKLY_TASK, creditCoinsInTx } from "@/lib/coins";
+import { COINS_PER_WEEKLY_TASK, creditCoinsInTxWithResult } from "@/lib/coins";
 import {
   applyTaskCompletionRewardInTx,
   buildGamificationStats,
@@ -150,6 +150,11 @@ export async function PUT(req: Request) {
 
     const result = await executeTodoUpdateWithStore(
       {
+        findWeeklySync: (tid) =>
+          prisma.weeklyTaskTodoSync.findUnique({
+            where: { tarefaId: tid },
+            select: { weeklyTaskId: true, scheduledDate: true },
+          }),
         withTransaction: (fn) =>
           prisma.$transaction(
             async (tx) =>
@@ -200,18 +205,8 @@ export async function PUT(req: Request) {
                 },
                 applyTaskCompletionReward: (uid, tid) =>
                   applyTaskCompletionRewardInTx(tx, uid, tid),
-                getWeeklySync: (tid) =>
-                  tx.weeklyTaskTodoSync.findUnique({
-                    where: { tarefaId: tid },
-                    select: { weeklyTaskId: true, scheduledDate: true },
-                  }),
                 creditWeeklyTaskCoins: async (uid, weeklyTaskId, dateKey) => {
-                  const beforeUser = await tx.usuario.findUnique({
-                    where: { id_usuario: uid },
-                    select: { coins: true },
-                  });
-                  const before = beforeUser?.coins ?? 0;
-                  const after = await creditCoinsInTx(
+                  const credited = await creditCoinsInTxWithResult(
                     tx,
                     uid,
                     COINS_PER_WEEKLY_TASK,
@@ -223,7 +218,7 @@ export async function PUT(req: Request) {
                       description: "Tarefa semanal cumprida",
                     },
                   );
-                  return Math.max(0, after - before);
+                  return credited.applied ? COINS_PER_WEEKLY_TASK : 0;
                 },
                 syncAchievements: (uid) => syncAchievementsInTx(tx, uid),
                 getFreshStats: async (uid) => {

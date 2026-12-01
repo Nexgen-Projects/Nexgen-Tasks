@@ -62,9 +62,6 @@ export type TaskCompletionTxAdapter = {
     userId: number,
     taskId: number,
   ) => Promise<TaskCompletionRewardOutcome | null>;
-  getWeeklySync: (
-    taskId: number,
-  ) => Promise<{ weeklyTaskId: string; scheduledDate: Date } | null>;
   creditWeeklyTaskCoins: (
     userId: number,
     weeklyTaskId: string,
@@ -75,6 +72,14 @@ export type TaskCompletionTxAdapter = {
 };
 
 export type TaskCompletionStore = {
+  /**
+   * Leitura pura de `weekly_task_todo_sync`, executada fora da transação.
+   * A linha é criada junto com a ocorrência semanal e não muda durante a
+   * conclusão, então não precisa do lock da tarefa.
+   */
+  findWeeklySync: (
+    taskId: number,
+  ) => Promise<{ weeklyTaskId: string; scheduledDate: Date } | null>;
   withTransaction: <T>(
     fn: (tx: TaskCompletionTxAdapter) => Promise<T>,
   ) => Promise<T>;
@@ -101,6 +106,10 @@ export async function executeTodoUpdateWithStore(
   userId: number,
   input: TodoUpdateInput,
 ): Promise<ExecuteTodoUpdateResult> {
+  // Leitura pura feita antes da transação: evita um round trip dentro do lock.
+  const weeklySync =
+    input.completed === true ? await store.findWeeklySync(input.id) : null;
+
   return store.withTransaction(async (tx) => {
     const existingTask = await tx.findTaskForUpdate(userId, input.id);
     if (!existingTask) {
@@ -172,7 +181,6 @@ export async function executeTodoUpdateWithStore(
         newlyUnlockedThemes.push(...taskReward.newlyUnlockedThemes);
       }
 
-      const weeklySync = await tx.getWeeklySync(input.id);
       if (weeklySync) {
         const dateKey = weeklySync.scheduledDate.toISOString().slice(0, 10);
         const weeklyCoins = await tx.creditWeeklyTaskCoins(

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import {
   creditCoinsInAdapter,
+  creditCoinsInAdapterWithResult,
   creditCoinsWithStore,
   debitCoinsInAdapter,
   debitCoinsInAdapterWithResult,
@@ -118,6 +119,24 @@ export async function creditCoinsInTx(
   opts?: CoinTransactionOpts,
 ): Promise<number> {
   return creditCoinsInAdapter(
+    createPrismaTxAdapter(tx),
+    userId,
+    amount,
+    type,
+    idempotencyKey,
+    opts,
+  );
+}
+
+export async function creditCoinsInTxWithResult(
+  tx: PrismaTxClient,
+  userId: number,
+  amount: number,
+  type: CoinCreditType,
+  idempotencyKey: string,
+  opts?: CoinTransactionOpts,
+) {
+  return creditCoinsInAdapterWithResult(
     createPrismaTxAdapter(tx),
     userId,
     amount,

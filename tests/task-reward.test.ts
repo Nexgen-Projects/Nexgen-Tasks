@@ -133,6 +133,15 @@ function createInMemoryTaskStore(opts: {
   }
 
   const store: TaskCompletionStore = {
+    findWeeklySync: async (taskId) => {
+      const found = (opts.weeklySyncs ?? []).find((w) => w.tarefaId === taskId);
+      return found
+        ? {
+            weeklyTaskId: found.weeklyTaskId,
+            scheduledDate: found.scheduledDate,
+          }
+        : null;
+    },
     withTransaction: async (fn) => {
       const prev = txQueue;
       let release!: () => void;
@@ -280,17 +289,6 @@ function createInMemoryTaskStore(opts: {
                 user.unlockedThemes ?? [],
               ),
             };
-          },
-          getWeeklySync: async (taskId) => {
-            const found = (opts.weeklySyncs ?? []).find(
-              (w) => w.tarefaId === taskId,
-            );
-            return found
-              ? {
-                  weeklyTaskId: found.weeklyTaskId,
-                  scheduledDate: found.scheduledDate,
-                }
-              : null;
           },
           creditWeeklyTaskCoins: async (userId, weeklyTaskId, dateKey) => {
             if (failOnStep === "weeklyCoins") {
