@@ -412,11 +412,26 @@ async function handleStreakProtection(now: Date) {
           data: { longestStreak },
         });
       },
-      resetStreakCount: async (userId) => {
-        await prisma.usuario.update({
-          where: { id_usuario: userId },
-          data: { streakCount: 0 },
-        });
+      resetStreakCount: async (userId, lostStreakCount, missedDate) => {
+        const missedDayKey = missedDate.toISOString().slice(0, 10);
+
+        // Condicional: se o usuário restaurou a ofensiva ou concluiu tarefa
+        // enquanto o cron rodava, nada é sobrescrito.
+        await prisma.$executeRaw`
+          UPDATE "usuario"
+          SET
+            "streak_count" = 0,
+            "previous_streak" = ${lostStreakCount},
+            "streak_broken_at" = now()
+          WHERE "id_usuario" = ${userId}
+            AND "streak_count" = ${lostStreakCount}
+            AND NOT EXISTS (
+              SELECT 1
+              FROM "streak_history"
+              WHERE "id_usuario" = ${userId}
+                AND "activity_date" = ${missedDayKey}::date
+            )
+        `;
       },
       syncAchievementsForUser: async (userId) => {
         await syncAchievements(userId).catch((err) => {

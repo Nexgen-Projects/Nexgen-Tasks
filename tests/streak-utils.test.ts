@@ -427,6 +427,11 @@ function makeInMemoryProtectionStore(initial: {
     Array.from(initial.historyByUser.entries()).map(([k, v]) => [k, [...v]]),
   );
   const syncedAchievementUsers: number[] = [];
+  const resetEvents: Array<{
+    userId: number;
+    lostStreakCount: number;
+    missedDate: Date;
+  }> = [];
 
   function toKey(date: Date): string {
     const y = date.getFullYear();
@@ -465,15 +470,16 @@ function makeInMemoryProtectionStore(initial: {
     updateLongestStreak: async (userId, longestStreak) => {
       users.get(userId)!.longestStreak = longestStreak;
     },
-    resetStreakCount: async (userId) => {
+    resetStreakCount: async (userId, lostStreakCount, missedDate) => {
       users.get(userId)!.streakCount = 0;
+      resetEvents.push({ userId, lostStreakCount, missedDate });
     },
     syncAchievementsForUser: async (userId) => {
       syncedAchievementUsers.push(userId);
     },
   };
 
-  return { store, users, history, syncedAchievementUsers };
+  return { store, users, history, syncedAchievementUsers, resetEvents };
 }
 
 describe("Cron runStreakProtection — longestStreak e streakCount", () => {
@@ -593,7 +599,7 @@ describe("Cron runStreakProtection — longestStreak e streakCount", () => {
   });
 
   it("zera streakCount quando não há escudo nem congelamento", async () => {
-    const { store, users, syncedAchievementUsers } =
+    const { store, users, syncedAchievementUsers, resetEvents } =
       makeInMemoryProtectionStore({
         users: [
           {
@@ -620,6 +626,13 @@ describe("Cron runStreakProtection — longestStreak e streakCount", () => {
     assert.equal(users.get(4)!.streakCount, 0);
     assert.equal(users.get(4)!.longestStreak, 5);
     assert.deepEqual(syncedAchievementUsers, []);
+    assert.equal(resetEvents.length, 1);
+    assert.equal(resetEvents[0].userId, 4);
+    assert.equal(resetEvents[0].lostStreakCount, 5);
+    assert.equal(
+      resetEvents[0].missedDate.toISOString().slice(0, 10),
+      "2026-08-06",
+    );
   });
 
   it("não protege nem consome escudo quando streakCount = 0", async () => {

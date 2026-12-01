@@ -16,7 +16,7 @@ export type CoinCreditType =
   | "pack_purchase"
   | "admin_adjust";
 
-export type CoinDebitType = "purchase" | "admin_adjust";
+export type CoinDebitType = "purchase" | "admin_adjust" | "streak_recovery";
 
 export type CoinTransactionOpts = {
   referenceType?: string;

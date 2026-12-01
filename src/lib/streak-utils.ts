@@ -57,6 +57,23 @@ export function getDateKeyInTimezone(
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Converte a chave `YYYY-MM-DD` em meia-noite UTC — o formato usado pelas
+ * colunas `@db.Date` (`last_active_day` e `streak_history.activity_date`).
+ * Usar UTC evita deslocar o dia conforme o fuso do servidor.
+ */
+export function dateKeyToUtcDate(dateKey: string): Date {
+  return new Date(`${dateKey}T00:00:00.000Z`);
+}
+
+/**
+ * Converte uma coluna `@db.Date` (que chega do Prisma como meia-noite UTC)
+ * na chave `YYYY-MM-DD` correspondente.
+ */
+export function dateOnlyKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 export function resolveStreakTimezone(
   candidate: string | null | undefined,
 ): string {
@@ -283,7 +300,16 @@ export interface StreakProtectionStore {
     userId: number,
     longestStreak: number,
   ) => Promise<void>;
-  resetStreakCount: (userId: number) => Promise<void>;
+  /**
+   * Zera a ofensiva e preserva o valor perdido (`previous_streak`) para a
+   * restauração paga. Deve ser condicional: se o usuário restaurou ou concluiu
+   * tarefa no meio do caminho, nada é sobrescrito.
+   */
+  resetStreakCount: (
+    userId: number,
+    lostStreakCount: number,
+    missedDate: Date,
+  ) => Promise<void>;
   syncAchievementsForUser: (userId: number) => Promise<void>;
 }
 
@@ -363,7 +389,11 @@ export async function runStreakProtection(
     }
 
     if (user.streakCount > 0) {
-      await store.resetStreakCount(user.id_usuario);
+      await store.resetStreakCount(
+        user.id_usuario,
+        user.streakCount,
+        yesterday,
+      );
       resetStreaks += 1;
     }
   }

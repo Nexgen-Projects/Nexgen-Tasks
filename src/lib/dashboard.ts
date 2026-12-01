@@ -2,6 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { buildGamificationStats, type GamificationStats } from "@/lib/gamification";
 import { getRecentAchievements, syncAchievements } from "@/lib/achievements";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import {
+  resolveStreakRecovery,
+  toStreakRecoveryOffer,
+  type StreakRecoveryOffer,
+} from "@/lib/streak-recovery";
+import { differenceInCalendarDaysUtc } from "@/lib/streak-utils";
 
 // ---------- Tipos públicos (consumidos pelo cliente via `import type`) ----------
 
@@ -46,6 +52,8 @@ export type DashboardSummary = {
     totalCount: number;
     unseenCount: number;
   };
+  /** Oferta de restauração da ofensiva; null quando não se aplica */
+  streakRecovery: StreakRecoveryOffer | null;
 };
 
 // ---------- Datas com fuso horário ----------
@@ -156,6 +164,12 @@ export async function getDashboardSummary(
         longestStreak: true,
         xpPoints: true,
         level: true,
+        coins: true,
+        lastActiveDay: true,
+        previousStreak: true,
+        streakShields: true,
+        streakFrozenUntil: true,
+        timezone: true,
       },
     }),
     prisma.tarefa.count({ where: { id_usuario: userId } }),
@@ -196,6 +210,41 @@ export async function getDashboardSummary(
   ]);
 
   if (!usuario) return null;
+
+  // Oferta de restauração da ofensiva: usa o fuso persistido do usuário (o
+  // mesmo que o servidor usa para quebrar/restaurar) e não escreve nada.
+  const recoveryTimezone = resolveTimeZone(usuario.timezone);
+  const recoveryToday = dateKeyInTimeZone(new Date(), recoveryTimezone);
+  const lastActiveDayKey = usuario.lastActiveDay
+    ? dateOnlyKey(usuario.lastActiveDay)
+    : null;
+  let hasHistoryForMissedDay = false;
+  if (
+    lastActiveDayKey &&
+    differenceInCalendarDaysUtc(lastActiveDayKey, recoveryToday) === 2
+  ) {
+    const missedDate = dateKeyToUtc(addDays(lastActiveDayKey, 1));
+    const existing = await prisma.streakHistory.findUnique({
+      where: { userId_activityDate: { userId, activityDate: missedDate } },
+      select: { id: true },
+    });
+    hasHistoryForMissedDay = Boolean(existing);
+  }
+  const streakRecovery = toStreakRecoveryOffer(
+    resolveStreakRecovery({
+      todayKey: recoveryToday,
+      lastActiveDayKey,
+      streakCount: usuario.streakCount,
+      previousStreak: usuario.previousStreak,
+      hasHistoryForMissedDay,
+      streakShields: usuario.streakShields,
+      streakFrozenUntilKey: usuario.streakFrozenUntil
+        ? dateOnlyKey(usuario.streakFrozenUntil)
+        : null,
+      coins: usuario.coins,
+    }),
+    usuario.coins,
+  );
 
   // Conclusões por dia no fuso do usuário
   const completionsByDay = new Map<string, number>();
@@ -286,5 +335,6 @@ export async function getDashboardSummary(
       totalCount,
       unseenCount,
     },
+    streakRecovery,
   };
 }
