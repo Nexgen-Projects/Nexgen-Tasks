@@ -11,7 +11,7 @@
 
 export const LEGAL_SERVICE_NAME = "Nexgen Tasks";
 
-/** Canal de contato exibido nas páginas públicas (sem placeholders). */
+/** Canal de contato exibido nas páginas públicas (definido, sem valores provisórios). */
 export const LEGAL_CONTACT_EMAIL = "contato@enzovalencuela.com";
 
 /** Versão vigente dos Termos de Uso. */
