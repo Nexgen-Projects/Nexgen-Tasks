@@ -29,6 +29,11 @@ import {
   validatePaymentAgainstOrder,
   verifyWebhookSignature,
 } from "../src/lib/mercadopago.ts";
+import {
+  buildPaymentNoticeKey,
+  isPaymentNoticeDismissed,
+  parsePaymentReturnStatus,
+} from "../src/lib/payment-return.ts";
 
 function read(relativePath: string) {
   return fs.readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
@@ -470,8 +475,8 @@ describe("garantias das rotas", () => {
     assert.match(notice, /useSearchParams/);
     assert.match(notice, /role="status"/);
     assert.match(notice, /aria-live="polite"/);
-    assert.match(notice, /"success" \|\| raw === "pending" \|\| raw === "failure"/);
-    assert.match(notice, /router\.replace\("\/loja"\)/);
+    assert.match(notice, /parsePaymentReturnStatus/);
+    assert.match(notice, /PaymentReturnNotice/);
   });
 
   it("schema e migration declaram payment_order", () => {
@@ -487,5 +492,96 @@ describe("garantias das rotas", () => {
     assert.match(sql, /ON DELETE CASCADE/);
     assert.match(sql, /CHECK \("coins_amount" > 0\)/);
     assert.doesNotMatch(sql, /^\s*(DELETE|UPDATE|INSERT)\b/im);
+  });
+});
+
+describe("aviso de retorno do pagamento", () => {
+  it("reconhece apenas os status esperados", () => {
+    assert.equal(parsePaymentReturnStatus("success"), "success");
+    assert.equal(parsePaymentReturnStatus("pending"), "pending");
+    assert.equal(parsePaymentReturnStatus("failure"), "failure");
+    assert.equal(parsePaymentReturnStatus("approved"), null);
+    assert.equal(parsePaymentReturnStatus(""), null);
+    assert.equal(parsePaymentReturnStatus(null), null);
+    assert.equal(parsePaymentReturnStatus(undefined), null);
+  });
+
+  it("normaliza a chave do retorno e ignora a ordem dos params", () => {
+    const key = buildPaymentNoticeKey(
+      "payment=success&collection_id=123&payment_id=456&status=approved",
+    );
+
+    assert.equal(
+      key,
+      buildPaymentNoticeKey(
+        "status=approved&payment_id=456&collection_id=123&payment=success",
+      ),
+    );
+    assert.match(key, /collection_id=123/);
+    assert.match(key, /payment_id=456/);
+    assert.equal(buildPaymentNoticeKey(""), "");
+    assert.equal(buildPaymentNoticeKey("?"), "");
+  });
+
+  it("uma nova compra (params diferentes) volta a mostrar o aviso", () => {
+    const first = buildPaymentNoticeKey(
+      "payment=success&collection_id=111&payment_id=222",
+    );
+    const second = buildPaymentNoticeKey(
+      "payment=success&collection_id=333&payment_id=444",
+    );
+
+    // Usuário dispensou o primeiro retorno.
+    assert.equal(isPaymentNoticeDismissed(first, first), true);
+    // O segundo retorno tem chave diferente e não herda o "dispensado".
+    assert.equal(isPaymentNoticeDismissed(second, first), false);
+    assert.equal(isPaymentNoticeDismissed(first, null), false);
+    assert.equal(isPaymentNoticeDismissed("", ""), false);
+  });
+
+  it("fecha o banner no mesmo render e limpa a URL sem navegação", () => {
+    const source = read(
+      "src/app/loja/_components/PaymentReturnNotice.tsx",
+    );
+
+    assert.match(source, /useState<string \| null>\(null\)/);
+    assert.match(source, /setDismissedKey\(noticeKey\)/);
+    assert.match(source, /if \(!status \|\| dismissed\) return null/);
+    assert.match(
+      source,
+      /window\.history\.replaceState\(null, "", "\/loja"\)/,
+    );
+    assert.doesNotMatch(source, /router\.replace\(/);
+    assert.doesNotMatch(source, /useRouter/);
+  });
+
+  it("reseta o estado quando os parâmetros mudam", () => {
+    const source = read(
+      "src/app/loja/_components/PaymentReturnNotice.tsx",
+    );
+
+    // O estado é a chave dispensada: um novo retorno (chave diferente) não
+    // herda o "dispensado", sem precisar de efeito de reset.
+    assert.match(
+      source,
+      /const dismissed = isPaymentNoticeDismissed\(noticeKey, dismissedKey\)/,
+    );
+    assert.doesNotMatch(source, /setDismissedKey\(null\)/);
+    assert.doesNotMatch(
+      source,
+      /useEffect\(\(\) => \{\s*setDismissedKey/,
+    );
+  });
+
+  it("botão de fechar tem type, aria-label e área de toque", () => {
+    const source = read(
+      "src/app/loja/_components/PaymentReturnNotice.tsx",
+    );
+
+    assert.match(source, /type="button"/);
+    assert.match(source, /onClick=\{handleDismiss\}/);
+    assert.match(source, /aria-label="Dispensar aviso de pagamento"/);
+    assert.match(source, /min-h-\[36px\]/);
+    assert.match(source, /min-w-\[36px\]/);
   });
 });
