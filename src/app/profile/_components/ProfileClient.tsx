@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { ArrowRight, Lock, LogOut, Trash2, Users } from "lucide-react";
+import { ArrowRight, FileText, Lock, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -143,6 +143,39 @@ export default function ProfileClient({
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
             </Link>
           </div>
+        </section>
+
+        <section className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
+            <ShieldCheck
+              className="w-5 h-5 shrink-0 text-[var(--primary)]"
+              aria-hidden
+            />
+            Privacidade e Termos
+          </h3>
+          <p className="mt-1 text-sm text-[var(--subText)]">
+            Consulte os documentos que regem o uso do Nexgen Tasks e o tratamento
+            dos seus dados pessoais.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href="/termos"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--subbackground)] bg-[var(--subbackground)] px-4 py-2 text-sm font-bold text-[var(--text)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+            >
+              <FileText className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden />
+              Termos de Uso
+            </Link>
+            <Link
+              href="/privacidade"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--subbackground)] bg-[var(--subbackground)] px-4 py-2 text-sm font-bold text-[var(--text)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden />
+              Política de Privacidade
+            </Link>
+          </div>
+          <p className="mt-3 text-xs text-[var(--subText)]">
+            A exclusão da conta está disponível na Zona de Perigo, abaixo.
+          </p>
         </section>
 
         {isCredentialsUser && (

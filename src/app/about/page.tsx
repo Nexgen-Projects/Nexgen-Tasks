@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   BookOpenCheck,
   CalendarDays,
+  FileText,
   Flame,
   ListTodo,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 
@@ -116,6 +118,31 @@ export default function AboutPage() {
           <li>Drag & Drop com dnd-kit</li>
           <li>Notificações push inteligentes</li>
         </ul>
+      </section>
+
+      <section className="mt-10 rounded-2xl border border-[var(--subbackground)] bg-[var(--bgcard)] p-6 shadow-md">
+        <h2 className="text-lg font-bold text-[var(--text)] mb-2">Conformidade e transparência</h2>
+        <p className="text-sm text-[var(--subText)] leading-relaxed">
+          Conheça as regras de uso da conta, a natureza exclusivamente virtual das
+          moedas internas e como tratamos seus dados pessoais em conformidade com a
+          LGPD.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link
+            href="/termos"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--subbackground)] bg-[var(--subbackground)] px-4 py-2 text-sm font-bold text-[var(--text)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+          >
+            <FileText className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden />
+            Termos de Uso
+          </Link>
+          <Link
+            href="/privacidade"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--subbackground)] bg-[var(--subbackground)] px-4 py-2 text-sm font-bold text-[var(--text)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/45"
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden />
+            Política de Privacidade
+          </Link>
+        </div>
       </section>
     </div>
   );
