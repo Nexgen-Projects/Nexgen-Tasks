@@ -449,6 +449,31 @@ describe("garantias das rotas", () => {
     assert.match(route, /status: 503/);
   });
 
+  it("Loja exibe os pacotes, aviso legal e trava de duplo clique", () => {
+    const page = read("src/app/loja/page.tsx");
+    const notice = read(
+      "src/app/loja/_components/PaymentReturnNotice.tsx",
+    );
+
+    assert.match(page, /COIN_PACKAGES/);
+    assert.match(page, /formatBrlCents/);
+    assert.match(page, /handleBuyPackage/);
+    assert.match(page, /checkoutPackage/);
+    assert.match(page, /setCheckoutPackage/);
+    assert.match(page, /window\.location\.assign/);
+    assert.match(page, /\/api\/checkout\/mercadopago/);
+    assert.match(page, /href="\/termos"/);
+    assert.match(page, /href="\/privacidade"/);
+    assert.match(page, /Suspense/);
+    assert.match(page, /PaymentReturnNotice/);
+
+    assert.match(notice, /useSearchParams/);
+    assert.match(notice, /role="status"/);
+    assert.match(notice, /aria-live="polite"/);
+    assert.match(notice, /"success" \|\| raw === "pending" \|\| raw === "failure"/);
+    assert.match(notice, /router\.replace\("\/loja"\)/);
+  });
+
   it("schema e migration declaram payment_order", () => {
     const schema = read("prisma/schema.prisma");
     const sql = read("prisma/migrations/20261202_add_payment_order.sql");
