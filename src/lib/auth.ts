@@ -3,7 +3,13 @@ import { NextAuthOptions } from "next-auth";
 import { Adapter, AdapterUser, AdapterSession } from "next-auth/adapters";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
+import {
+  isLegalConsentIntentValid,
+  LEGAL_CONSENT_INTENT_COOKIE,
+} from "@/lib/legal-consent-intent";
+import { TERMS_VERSION } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 function PrismaAdapterCustom(): Adapter {
@@ -130,10 +136,15 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Senha", type: "password" },
+        acceptedTerms: { label: "Aceite dos termos", type: "hidden" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Email e senha são obrigatórios");
+        }
+
+        if (credentials.acceptedTerms !== "true") {
+          throw new Error("É necessário aceitar os Termos de Uso e a Política de Privacidade");
         }
 
         const user = await prisma.user.findUnique({
@@ -156,8 +167,56 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   callbacks: {
-    async jwt({ token, user }) {
+    async signIn({ user }) {
+      if (!user.email) return false;
+
+      const cookieStore = await cookies();
+      const intent = cookieStore.get(LEGAL_CONSENT_INTENT_COOKIE)?.value;
+
+      if (!isLegalConsentIntentValid(intent)) {
+        return true;
+      }
+
+      const authUser = await prisma.user.findUnique({
+        where: { email: user.email },
+        select: { role: true },
+      });
+
+      await prisma.usuario.upsert({
+        where: { email: user.email },
+        update: {
+          termsAcceptedAt: new Date(),
+          termsVersion: TERMS_VERSION,
+        },
+        create: {
+          email: user.email,
+          name: user.name ?? null,
+          role: authUser?.role ?? "USER_DEFAULT",
+          termsAcceptedAt: new Date(),
+          termsVersion: TERMS_VERSION,
+        },
+      });
+      cookieStore.delete(LEGAL_CONSENT_INTENT_COOKIE);
+
+      return true;
+    },
+    async jwt({ token, user, trigger }) {
       if (user) token.id = user.id;
+
+      const termsToken = token as typeof token & {
+        termsAcceptedAt?: string | null;
+      };
+      const email = user?.email ?? token.email;
+
+      if (email && (user || !termsToken.termsAcceptedAt || trigger === "update")) {
+        const usuario = await prisma.usuario.findUnique({
+          where: { email },
+          select: { termsAcceptedAt: true },
+        });
+
+        termsToken.termsAcceptedAt = usuario?.termsAcceptedAt?.toISOString() ?? null;
+      }
+
       return token;
     },
     async session({ session, token }) {

@@ -188,16 +188,16 @@ describe("aceite persistido no servidor", () => {
     assert.match(source, /prisma\.\$transaction/);
   });
 
-  it("getOrCreateUsuario registra o aceite apenas na criação", () => {
+  it("getOrCreateUsuario não concede aceite automaticamente", () => {
     const source = read("src/lib/usuario.ts");
-    assert.match(source, /termsAcceptedAt: new Date\(\)/);
-    assert.match(source, /termsVersion: TERMS_VERSION/);
 
     const createBlock = source.slice(
       source.indexOf("if (!usuario)"),
       source.indexOf("} else {"),
     );
-    assert.match(createBlock, /termsAcceptedAt/);
+    assert.doesNotMatch(createBlock, /termsAcceptedAt|termsVersion/);
+    assert.match(source, /export async function getAuthenticatedUsuario/);
+    assert.match(source, /return usuario\?\.termsAcceptedAt \? usuario : null/);
   });
 
   it("schema declara os campos mapeados", () => {

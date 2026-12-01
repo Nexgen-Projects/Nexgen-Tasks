@@ -12,17 +12,45 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  async function prepareLegalConsent() {
+    if (!acceptedTerms) {
+      setError("É necessário aceitar os Termos de Uso e a Política de Privacidade");
+      return false;
+    }
+
+    const response = await fetch("/api/legal/intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acceptedTerms: true }),
+    });
+
+    if (!response.ok) {
+      setError("Não foi possível preparar o aceite. Tente novamente.");
+      return false;
+    }
+
+    return true;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
 
+    if (!(await prepareLegalConsent())) {
+      setLoading(false);
+      return;
+    }
+
     const res = await signIn("credentials", {
       email,
       password,
+      acceptedTerms: "true",
+      callbackUrl: "/dashboard",
       redirect: false,
     });
 
@@ -32,6 +60,18 @@ export default function LoginPage() {
     } else {
       router.push("/dashboard");
     }
+  }
+
+  async function handleGoogleSignIn() {
+    setLoading(true);
+    setError("");
+
+    if (!(await prepareLegalConsent())) {
+      setLoading(false);
+      return;
+    }
+
+    await signIn("google", { callbackUrl: "/dashboard" });
   }
 
   return (
@@ -83,9 +123,33 @@ export default function LoginPage() {
             </button>
           </div>
 
+          <div className="flex items-start gap-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--subbackground)]/40 p-3">
+            <input
+              id="accept-terms"
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(event) => setAcceptedTerms(event.target.checked)}
+              required
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+            />
+            <div className="min-w-0 text-sm leading-relaxed text-[var(--subText)]">
+              <label htmlFor="accept-terms" className="cursor-pointer font-medium text-[var(--text)]">
+                Li e aceito os Termos de Uso e a Política de Privacidade.
+              </label>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
+                <Link href="/termos" className="text-[var(--primary)] underline-offset-2 hover:underline">
+                  Ler Termos de Uso
+                </Link>
+                <Link href="/privacidade" className="text-[var(--primary)] underline-offset-2 hover:underline">
+                  Ler Política de Privacidade
+                </Link>
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !acceptedTerms}
             className="w-full py-3 rounded-full font-bold text-white
               bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)]
               hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50 transition-all"
@@ -104,10 +168,12 @@ export default function LoginPage() {
         </div>
 
         <button
-          onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={loading || !acceptedTerms}
           className="flex w-full items-center justify-center gap-3 py-3 rounded-full
             bg-[var(--subbackground)] font-semibold text-[var(--text)]
-            hover:-translate-y-0.5 hover:shadow-lg transition-all"
+            hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 transition-all"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>

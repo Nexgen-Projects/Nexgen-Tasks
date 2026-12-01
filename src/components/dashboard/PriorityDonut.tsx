@@ -34,7 +34,7 @@ export default function PriorityDonut({ data, className }: PriorityDonutProps) {
       description={total > 0 ? undefined : "Nenhuma tarefa pendente no momento."}
       className={className}
     >
-      <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
+      <div className="flex min-w-0 flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
         <svg
           viewBox="0 0 100 100"
           className="h-36 w-36 flex-shrink-0 -rotate-90"
@@ -76,19 +76,19 @@ export default function PriorityDonut({ data, className }: PriorityDonutProps) {
           </text>
         </svg>
 
-        <ul className="w-full space-y-2">
+        <ul className="w-full min-w-0 space-y-2">
           {data.map((d) => {
             const percent = total > 0 ? Math.round((d.count / total) * 100) : 0;
             return (
-              <li key={d.priority} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 text-[var(--text)]">
+              <li key={d.priority} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                <span className="flex min-w-0 items-center gap-2 text-[var(--text)]">
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${PRIORITY_COLORS[d.priority]?.dot ?? "bg-[var(--primary)]"}`}
                     aria-hidden
                   />
-                  {d.priority}
+                  <span className="truncate">{d.priority}</span>
                 </span>
-                <span className="font-semibold text-[var(--subText)]">
+                <span className="shrink-0 whitespace-nowrap text-right font-semibold text-[var(--subText)]">
                   {d.count}
                   <span className="ml-1 text-xs">({percent}%)</span>
                 </span>

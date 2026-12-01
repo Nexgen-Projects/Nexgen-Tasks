@@ -1,9 +1,9 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { TERMS_VERSION } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
-export async function getOrCreateUsuario() {
+/** Resolve o perfil do produto sem pressupor que os documentos legais foram aceitos. */
+export async function getAuthenticatedUsuario() {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.email) {
@@ -29,8 +29,6 @@ export async function getOrCreateUsuario() {
         name: session.user.name ?? null,
         lastActiveAt: new Date(),
         role: roleToSet,
-        termsAcceptedAt: new Date(),
-        termsVersion: TERMS_VERSION,
       },
     });
   } else {
@@ -41,6 +39,16 @@ export async function getOrCreateUsuario() {
   }
 
   return usuario;
+}
+
+/**
+ * Compatibilidade para as APIs protegidas: só retorna o perfil após o aceite.
+ * O endpoint de aceite usa `getAuthenticatedUsuario` para não criar um loop.
+ */
+export async function getOrCreateUsuario() {
+  const usuario = await getAuthenticatedUsuario();
+
+  return usuario?.termsAcceptedAt ? usuario : null;
 }
 
 export async function getUsuarioId() {
