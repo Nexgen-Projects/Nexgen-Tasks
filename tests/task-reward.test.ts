@@ -516,6 +516,67 @@ describe("Recompensa única por tarefa (rewarded_at)", () => {
     );
   });
 
+  it("conclusão que desbloqueia conquista credita moedas e devolve stats atualizados", async () => {
+    const env = createInMemoryTaskStore({
+      users: [
+        {
+          id_usuario: 1,
+          xpPoints: 0,
+          level: 1,
+          coins: 0,
+          streakCount: 0,
+          longestStreak: 0,
+          lastActiveDay: null,
+          xpMultiplierExpiresAt: null,
+          totalTasksCompleted: 0,
+        },
+      ],
+      tasks: [
+        {
+          id_tarefa: 60,
+          id_usuario: 1,
+          titulo: "Primeira tarefa",
+          estado_tarefa: "Pendente",
+          data_conclusao: null,
+          rewardedAt: null,
+        },
+      ],
+      achievementsOnSync: () => [
+        {
+          id: "ach-tasks-1",
+          code: "tasks_1",
+          name: "Primeira tarefa",
+          title: "Primeira tarefa",
+          description: "Conclua 1 tarefa",
+          category: "tarefas",
+          icon: "check",
+          color: null,
+          rarity: "comum",
+          xpReward: 50,
+          coinReward: 60,
+          unlockedAt: "2026-11-29T12:00:00.000Z",
+        },
+      ],
+    });
+
+    const res = await executeTodoUpdateWithStore(env.store, 1, {
+      id: 60,
+      completed: true,
+    });
+
+    assert.equal(res.found, true);
+    if (!res.found) return;
+    assert.equal(res.rewardGranted, true);
+    assert.equal(res.unlockedAchievements.length, 1);
+    assert.equal(res.unlockedAchievements[0].coinReward, 60);
+    // 10 de moedas da tarefa + 60 da conquista
+    assert.equal(env.getUser(1).coins, 70);
+    assert.equal(env.getUser(1).xpPoints, 60);
+    // getFreshStats roda após o crédito de conquista para a resposta não ficar defasada
+    assert.equal(res.gamification?.coins, 70);
+    assert.equal(res.gamification?.xpPoints, 60);
+  });
+
   it("reabrir e reconcluir a mesma tarefa NÃO paga XP/moedas e NÃO altera totalTasksCompleted", async () => {
     const env = createInMemoryTaskStore({
       users: [
