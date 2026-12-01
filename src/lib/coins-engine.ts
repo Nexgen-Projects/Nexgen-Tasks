@@ -81,11 +81,39 @@ export async function creditCoinsInAdapter(
   idempotencyKey: string,
   opts?: CoinTransactionOpts,
 ): Promise<number> {
+  const result = await creditCoinsInAdapterWithResult(
+    adapter,
+    userId,
+    amount,
+    type,
+    idempotencyKey,
+    opts,
+  );
+  return result.balance;
+}
+
+export type CoinCreditResult = {
+  balance: number;
+  applied: boolean;
+};
+
+/**
+ * Igual a `creditCoinsInAdapter`, mas informa se o lançamento foi realmente
+ * inserido. Permite calcular o delta sem uma leitura prévia do saldo.
+ */
+export async function creditCoinsInAdapterWithResult(
+  adapter: CoinTxAdapter,
+  userId: number,
+  amount: number,
+  type: CoinCreditType,
+  idempotencyKey: string,
+  opts?: CoinTransactionOpts,
+): Promise<CoinCreditResult> {
   const currentCoins = await adapter.lockUserCoins(userId);
   if (currentCoins === null) {
     throw new Error("Usuário não encontrado");
   }
-  if (amount <= 0) return currentCoins;
+  if (amount <= 0) return { balance: currentCoins, applied: false };
 
   const newBalance = currentCoins + amount;
   const inserted = await adapter.insertTransactionOnConflictDoNothing({
@@ -101,10 +129,10 @@ export async function creditCoinsInAdapter(
 
   if (inserted) {
     await adapter.updateUserCoins(userId, newBalance);
-    return newBalance;
+    return { balance: newBalance, applied: true };
   }
 
-  return currentCoins;
+  return { balance: currentCoins, applied: false };
 }
 
 export type DebitCoinsResult = {

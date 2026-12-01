@@ -1,7 +1,9 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import {
   creditCoinsInAdapter,
+  creditCoinsInAdapterWithResult,
   creditCoinsWithStore,
   debitCoinsInAdapter,
   debitCoinsInAdapterWithResult,
@@ -75,7 +77,10 @@ export function createPrismaTxAdapter(tx: PrismaTxClient): CoinTxAdapter {
 export function createPrismaCoinStore(client: PrismaClient): CoinStore {
   return {
     withUserTransaction: async (_userId, fn) =>
-      client.$transaction(async (tx) => fn(createPrismaTxAdapter(tx))),
+      client.$transaction(
+        async (tx) => fn(createPrismaTxAdapter(tx)),
+        INTERACTIVE_TRANSACTION_OPTIONS,
+      ),
     getCoins: async (userId) => {
       const user = await client.usuario.findUnique({
         where: { id_usuario: userId },
@@ -114,6 +119,24 @@ export async function creditCoinsInTx(
   opts?: CoinTransactionOpts,
 ): Promise<number> {
   return creditCoinsInAdapter(
+    createPrismaTxAdapter(tx),
+    userId,
+    amount,
+    type,
+    idempotencyKey,
+    opts,
+  );
+}
+
+export async function creditCoinsInTxWithResult(
+  tx: PrismaTxClient,
+  userId: number,
+  amount: number,
+  type: CoinCreditType,
+  idempotencyKey: string,
+  opts?: CoinTransactionOpts,
+) {
+  return creditCoinsInAdapterWithResult(
     createPrismaTxAdapter(tx),
     userId,
     amount,

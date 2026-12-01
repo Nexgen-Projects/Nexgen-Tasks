@@ -7,6 +7,7 @@ import {
   isValidUuid,
 } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
 
@@ -145,7 +146,7 @@ export async function POST(req: Request) {
         levelTooLow: false as const,
         ...updated,
       };
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
 
     if (txResult.notFound) {
       return NextResponse.json(

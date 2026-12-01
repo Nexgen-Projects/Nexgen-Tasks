@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
 import { getNewlyUnlockedThemes, type ThemeCatalogEntry } from "@/lib/themes";
 import {
@@ -72,26 +73,47 @@ export async function applyTaskCompletionRewardInTx(
   userId: number,
   taskId?: number,
 ): Promise<TaskCompletionRewardResult | null> {
-  // Lock na linha do usuário evita race conditions em XP/nível/streak concorrentes
-  await tx.$queryRaw<Array<{ id_usuario: number }>>`
-    SELECT "id_usuario" FROM "usuario" WHERE "id_usuario" = ${userId} FOR UPDATE
+  // Lock + leitura na mesma consulta: evita race conditions em XP/nível/streak
+  // concorrentes sem pagar dois round trips até o banco.
+  const lockedRows = await tx.$queryRaw<
+    Array<{
+      streak_count: number;
+      longest_streak: number;
+      xp_points: number;
+      level: number;
+      coins: number;
+      last_active_day: Date | null;
+      xp_multiplier_expires_at: Date | null;
+      unlocked_themes: string[];
+    }>
+  >`
+    SELECT
+      "streak_count",
+      "longest_streak",
+      "xp_points",
+      "level",
+      "coins",
+      "last_active_day",
+      "xp_multiplier_expires_at",
+      "unlocked_themes"
+    FROM "usuario"
+    WHERE "id_usuario" = ${userId}
+    FOR UPDATE
   `;
 
-  const usuario = await tx.usuario.findUnique({
-    where: { id_usuario: userId },
-    select: {
-      streakCount: true,
-      longestStreak: true,
-      xpPoints: true,
-      level: true,
-      coins: true,
-      lastActiveDay: true,
-      xpMultiplierExpiresAt: true,
-      unlockedThemes: true,
-    },
-  });
+  const locked = lockedRows[0];
+  if (!locked) return null;
 
-  if (!usuario) return null;
+  const usuario = {
+    streakCount: locked.streak_count,
+    longestStreak: locked.longest_streak,
+    xpPoints: locked.xp_points,
+    level: locked.level,
+    coins: locked.coins,
+    lastActiveDay: locked.last_active_day,
+    xpMultiplierExpiresAt: locked.xp_multiplier_expires_at,
+    unlockedThemes: locked.unlocked_themes,
+  };
 
   const todayKey = getDateKey(new Date());
   const todayDate = dateKeyToDate(todayKey);
@@ -210,8 +232,9 @@ export async function applyTaskCompletionReward(
   userId: number,
   taskId?: number,
 ) {
-  const result = await prisma.$transaction((tx) =>
-    applyTaskCompletionRewardInTx(tx, userId, taskId),
+  const result = await prisma.$transaction(
+    (tx) => applyTaskCompletionRewardInTx(tx, userId, taskId),
+    INTERACTIVE_TRANSACTION_OPTIONS,
   );
   return result?.stats ?? null;
 }

@@ -87,6 +87,9 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 
 - `tarefa.rewarded_at` (TIMESTAMP(3) NULL). Em `PUT /api/todos`, a primeira conclusão faz `UPDATE ... SET rewarded_at = NOW() WHERE rewarded_at IS NULL` dentro da **mesma transação** das recompensas (XP, moedas, `totalTasksCompleted`, streak, conquistas); reconcluir não paga nada, reabrir não limpa a marca. Motor em `src/lib/task-reward-engine.ts`. A resposta traz `rewardGranted`, `xpEarned`, `coinsEarned`.
 - Limitação aceita: excluir e recriar a tarefa gera nova recompensa.
+- **Transações interativas** usam `INTERACTIVE_TRANSACTION_OPTIONS` (`src/lib/prisma-transaction.ts`: `maxWait` 10 s, `timeout` 15 s) por causa da latência entre a função serverless da Vercel e o PostgreSQL da VPS. O padrão de 5 s do Prisma causava `P2028` na conclusão de tarefa.
+- `PUT /api/todos` declara `export const maxDuration = 30`, envolve o handler inteiro em `try/catch`, registra o erro no servidor com `console.error` e responde `{ error }` com HTTP 500 — nunca resposta vazia. `TodoDueValidationError` continua 400 e tarefa inexistente 404.
+- Dentro da transação de conclusão: `weekly_task_todo_sync` é lido **antes** da transação (leitura pura), o lock do usuário vem junto com a leitura (`SELECT ... FOR UPDATE` único em `applyTaskCompletionRewardInTx`) e o crédito semanal usa `creditCoinsInTxWithResult` para saber se houve inserção sem ler o saldo antes. `tests/todo-transaction-timeout.test.ts` cobre timeout, opções, ordem das leituras, crédito idempotente e propagação de P2028.
 
 ### Economia de moedas
 
