@@ -35,7 +35,7 @@ export default function UpcomingTasks({ tasks, today, className }: UpcomingTasks
               <li key={task.id}>
                 <Link
                   href="/tasks"
-                  className="flex items-center gap-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] px-4 py-3 transition hover:border-[var(--primary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                  className="flex min-w-0 items-center gap-3 rounded-2xl border border-[var(--subbackground)] bg-[var(--background)] px-4 py-3 transition hover:border-[var(--primary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 >
                   <span
                     className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${PRIORITY_COLORS[task.priority]?.dot ?? "bg-[var(--primary)]"}`}
