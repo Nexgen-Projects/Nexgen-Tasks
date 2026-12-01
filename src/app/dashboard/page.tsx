@@ -11,6 +11,7 @@ import MobileHeader from "@/components/MobileHeader";
 import AiRecommendationCard from "@/components/AiRecommendationCard";
 import DashboardGreeting from "@/components/dashboard/DashboardGreeting";
 import KpiCards from "@/components/dashboard/KpiCards";
+import StreakRecoveryCard from "@/components/dashboard/StreakRecoveryCard";
 import WeeklyCompletionChart from "@/components/dashboard/WeeklyCompletionChart";
 import PriorityDonut from "@/components/dashboard/PriorityDonut";
 import UpcomingTasks from "@/components/dashboard/UpcomingTasks";
@@ -62,6 +63,13 @@ export default function DashboardPage() {
             ) : (
               <>
                 <KpiCards summary={summary.data} />
+
+                {summary.data.streakRecovery && (
+                  <StreakRecoveryCard
+                    offer={summary.data.streakRecovery}
+                    onRestored={summary.reload}
+                  />
+                )}
 
                 <AiRecommendationCard />
 

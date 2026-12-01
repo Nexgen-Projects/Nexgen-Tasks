@@ -317,3 +317,38 @@ describe("serviço e rota de restauração", () => {
     assert.match(engine, /txType === "purchase" \? amount : 0/);
   });
 });
+
+describe("card de restauração no dashboard", () => {
+  const card = read("src/components/dashboard/StreakRecoveryCard.tsx");
+
+  it("é um client component com ação travada contra duplo clique", () => {
+    assert.match(card, /"use client"/);
+    assert.match(card, /type="button"/);
+    assert.match(card, /aria-busy=\{restoring\}/);
+    assert.match(card, /disabled=\{restoring\}/);
+    assert.match(card, /min-h-\[44px\]/);
+  });
+
+  it("chama a rota certa e atualiza Sidebar/Perfil", () => {
+    assert.match(card, /fetch\("\/api\/gamification\/recover-streak"/);
+    assert.match(card, /gamification:update/);
+    assert.match(card, /href="\/loja"/);
+  });
+
+  it("usa apenas tokens de tema (sem cores fixas)", () => {
+    assert.doesNotMatch(card, /#[0-9a-f]{3,8}\b/i);
+    assert.match(card, /bg-\[var\(--bgcard\)\]/);
+    assert.match(card, /border-\[var\(--subbackground\)\]/);
+    assert.match(card, /bg-\[var\(--button\)\]/);
+    assert.match(card, /text-\[var\(--text\)\]/);
+    assert.match(card, /text-\[var\(--subText\)\]/);
+  });
+
+  it("o dashboard renderiza a oferta somente quando existe", () => {
+    const page = read("src/app/dashboard/page.tsx");
+    assert.match(page, /import StreakRecoveryCard/);
+    assert.match(page, /summary\.data\.streakRecovery &&/);
+    assert.match(page, /<StreakRecoveryCard/);
+    assert.match(page, /onRestored=\{summary\.reload\}/);
+  });
+});
