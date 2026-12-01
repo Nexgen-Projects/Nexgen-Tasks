@@ -21,6 +21,8 @@ describe("constantes dos documentos legais", () => {
   it("expõe versões, data e contato prontos para produção", () => {
     assert.match(TERMS_VERSION, /^\d+\.\d+$/);
     assert.match(PRIVACY_VERSION, /^\d+\.\d+$/);
+    assert.equal(TERMS_VERSION, "1.1");
+    assert.equal(PRIVACY_VERSION, "1.1");
     assert.equal(LEGAL_LAST_UPDATED, "2026-11-30");
     assert.ok(LEGAL_LAST_UPDATED_LABEL.length > 0);
     assert.equal(LEGAL_SERVICE_NAME, "Nexgen Tasks");
@@ -100,6 +102,29 @@ describe("conteúdo mínimo de conformidade", () => {
     assert.match(source, /direitos do titular/i);
     assert.match(source, /Zona de Perigo/);
     assert.match(source, /exclusão/i);
+  });
+
+  it("documentos 1.1 cobrem pagamentos com dinheiro real e Mercado Pago", () => {
+    const terms = read("src/app/termos/page.tsx");
+    assert.match(terms, /Mercado Pago/);
+    assert.match(terms, /reembolso/i);
+    assert.match(terms, /1x/);
+    assert.match(terms, /Código de Defesa do Consumidor/);
+    assert.match(terms, /chargeback/i);
+
+    const privacy = read("src/app/privacidade/page.tsx");
+    assert.match(privacy, /6\. Pagamentos/);
+    assert.match(privacy, /Mercado Pago/);
+    assert.match(privacy, /Não armazenamos/);
+    assert.match(privacy, /dados de cartão/i);
+  });
+
+  it("registra as variáveis do Mercado Pago no .env.example", () => {
+    const env = read(".env.example");
+    assert.match(env, /MERCADOPAGO_ACCESS_TOKEN/);
+    assert.match(env, /MERCADOPAGO_WEBHOOK_SECRET/);
+    assert.match(env, /NEXT_PUBLIC_APP_URL/);
+    assert.doesNotMatch(env, /APP_USR-[A-Za-z0-9]/);
   });
 
   it("páginas legais usam apenas tokens de tema, sem cores fixas", () => {

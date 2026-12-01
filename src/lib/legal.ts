@@ -15,10 +15,10 @@ export const LEGAL_SERVICE_NAME = "Nexgen Tasks";
 export const LEGAL_CONTACT_EMAIL = "contato@enzovalencuela.com";
 
 /** Versão vigente dos Termos de Uso. */
-export const TERMS_VERSION = "1.0";
+export const TERMS_VERSION = "1.1";
 
 /** Versão vigente da Política de Privacidade. */
-export const PRIVACY_VERSION = "1.0";
+export const PRIVACY_VERSION = "1.1";
 
 /** Data da última atualização no formato ISO (dados estruturados). */
 export const LEGAL_LAST_UPDATED = "2026-11-30";

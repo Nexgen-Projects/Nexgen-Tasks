@@ -97,8 +97,8 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
   `SELECT u.id_usuario, u.coins, COALESCE(SUM(t.amount),0) FROM usuario u LEFT JOIN coin_transaction t ON t.id_usuario=u.id_usuario GROUP BY u.id_usuario, u.coins HAVING u.coins <> COALESCE(SUM(t.amount),0);` (deve voltar vazia).
 - Serviço: `src/lib/coins-engine.ts` (puro) e `src/lib/coins.ts` (Prisma): `creditCoins`, `debitCoins`, `grantLevelUpCoins` e variantes `InTx`. Tudo em transação, idempotência por chave, débito com `SELECT ... FOR UPDATE` e `InsufficientCoinsError`.
 - Ganhos: tarefa (1ª conclusão) 10 (x2 com multiplicador, só para tarefa), meta de backlog 50, tarefa semanal 10 por ocorrência, level-up 25 por nível (um lançamento por nível), conquistas por raridade.
-- Chaves: `task:{id}:first-complete`, `backlog:{goalId}:done`, `weekly:{weeklyTaskId}:{data}:coins`, `level:{userId}:{N}`, `achievement:{userId}:{achievementId}`, `purchase:{userId}:{item}:{uuid}` (o cliente gera o UUID por tentativa; o servidor valida).
-- Compras da Loja debitam moedas (escudo 500, multiplicador de recompensas 300 por 24h, congelador 800, IA extra 150). `usuario.total_xp_spent` é DEPRECATED (não escrever); usa-se `total_coins_spent`. `pack_purchase` está reservado para venda futura de pacotes (pagamento real não implementado).
+- Chaves: `task:{id}:first-complete`, `backlog:{goalId}:done`, `weekly:{weeklyTaskId}:{data}:coins`, `level:{userId}:{N}`, `achievement:{userId}:{achievementId}`, `purchase:{userId}:{item}:{uuid}` (o cliente gera o UUID por tentativa; o servidor valida), `mp_payment:{mpPaymentId}` (compra de pacote com dinheiro real).
+- Compras da Loja debitam moedas (escudo 500, multiplicador de recompensas 300 por 24h, congelador 800, IA extra 150). `usuario.total_xp_spent` é DEPRECATED (não escrever); usa-se `total_coins_spent`. `pack_purchase` é usado **somente** pelo crédito de pacotes pagos com dinheiro real (Mercado Pago) e não incrementa `totalShopPurchases`, não dá XP nem conquistas da Loja.
 - Scripts: `scripts/grant-initial-coins.ts` (retroativo, já aplicado) e `scripts/recalc-longest-streak.ts` (já aplicado).
 
 ### Histórico de moedas
@@ -109,6 +109,17 @@ App de organização de tarefas com agenda, backlog, gamificação (XP, nível, 
 - Paginação keyset por `(createdAt DESC, id DESC)` sobre o índice existente, com cursor opaco `createdAtISO|id` validado (inválido → HTTP 400). `limit` padrão 20, máximo 50; a consulta busca `limit + 1` para saber se há próxima página.
 - Regras puras em `src/lib/coin-history.ts` (rótulos/ícones, sinal, data pt-BR, cursor). A página lê `usuario.timezone` no servidor, resolve com fallback `America/Sao_Paulo` e passa como prop para o cliente formatar as datas.
 - UI: abas Todas/Ganhos/Gastos com `aria-pressed`, "Saldo após" em cada linha, `tabular-nums`, skeleton, empty state e "Carregar mais". Sem migration; `coin_transaction` já existente.
+
+### Pacotes de moedas e Mercado Pago
+
+- Catálogo puro em `src/lib/coin-packages.ts` (`COIN_PACKAGES`, `findCoinPackage`, `formatBrlCents`): `starter` 500/R$ 9,90; `popular` 1.200/R$ 19,90; `pro` 3.000/R$ 44,90; `mega` 7.000/R$ 89,90. Preços em centavos; ícones são nomes mapeados para `lucide-react`.
+- `payment_order` guarda o snapshot (`coins_amount`, `amount_brl_cents`) e o estado do pedido. Migration estrutural e idempotente em `prisma/migrations/20261202_add_payment_order.sql`; `updated_at` é mantido pelo Prisma (`@updatedAt`), sem trigger.
+- `POST /api/checkout/mercadopago` exige sessão, valida o pacote no catálogo, cria o pedido pendente e a preferência do Checkout Pro via `fetch` REST (sem SDK). Parcelamento travado em 1x. `auto_return` só é enviado quando `back_urls.success` é HTTPS (evita HTTP 400 em localhost). Token de teste usa `sandbox_init_point` com fallback para `init_point`. O token é lido em runtime, então o build funciona sem ele.
+- `POST /api/webhooks/mercadopago` (`runtime = "nodejs"`) valida `x-signature` (HMAC-SHA256, `timingSafeEqual`) quando `MERCADOPAGO_WEBHOOK_SECRET` existe, consulta `GET /v1/payments/{id}` na API oficial e só credita `approved`. Divergência de id, referência, moeda ou valor não credita e responde 200 (reconciliação manual). Falha transitória responde 5xx para o Mercado Pago reenviar.
+- Idempotência dupla: `UPDATE ... WHERE "id" = ${orderId}::uuid AND "credited_at" IS NULL` dentro da transação + `coin_transaction.idempotency_key = mp_payment:{mpPaymentId}`. Usa `INTERACTIVE_TRANSACTION_OPTIONS` e `creditCoinsInTxWithResult` com tipo `pack_purchase`.
+- Reembolso/chargeback apenas atualizam o `status` do pedido e ficam para revisão manual; **não** debitam moedas automaticamente. Compra de pacote não dá XP, não incrementa `totalShopPurchases` e não desbloqueia conquistas da Loja.
+- Variáveis: `MERCADOPAGO_ACCESS_TOKEN` (obrigatória em runtime), `MERCADOPAGO_WEBHOOK_SECRET` (recomendada) e `NEXT_PUBLIC_APP_URL` (base de `back_urls`/`notification_url`, com fallback para `VERCEL_URL` e `NEXTAUTH_URL`). Nunca expor o token no cliente.
+- Loja: seção "Pacotes de moedas" com trava de duplo clique (`checkoutPackage`), aviso de pagamento processado pelo Mercado Pago e links para `/termos` e `/privacidade`. `PaymentReturnNotice` lê `?payment=success|pending|failure` e precisa estar dentro de `<Suspense>` (Next 16).
 
 ### Atividade (/conquistas, aba Atividade)
 

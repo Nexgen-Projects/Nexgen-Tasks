@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   BrainCircuit,
   Coins,
+  Crown,
   Eye,
   FileText,
   Gem,
@@ -29,12 +30,18 @@ import {
   purchaseStreakFreeze,
   purchaseTheme,
 } from "./actions";
+import PaymentReturnNotice from "./_components/PaymentReturnNotice";
 import MobileNavigation from "@/components/MobileNavigation";
 import {
   notifyUnlockedAchievements,
   notifyUnlockedThemes,
 } from "@/lib/achievement-celebration";
 import type { UnlockedAchievement } from "@/lib/achievements-catalog";
+import {
+  COIN_PACKAGES,
+  formatBrlCents,
+  type CoinPackage,
+} from "@/lib/coin-packages";
 import {
   canPreviewTheme,
   isThemeUnlocked,
@@ -44,6 +51,13 @@ import {
 } from "@/lib/themes";
 
 const SHOP_ITEM_COST = 500;
+
+const PACKAGE_ICONS = {
+  coins: Coins,
+  sparkles: Sparkles,
+  gem: Gem,
+  crown: Crown,
+} as const;
 
 interface UserShopState {
   coins: number;
@@ -158,6 +172,17 @@ export default function LojaPage() {
   const [buyingFreeze, setBuyingFreeze] = useState(false);
   const [buyingAdvancedAi, setBuyingAdvancedAi] = useState(false);
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
+  const [checkoutPackage, setCheckoutPackage] = useState<string | null>(null);
+
+  const refreshShopState = useCallback(async () => {
+    try {
+      const shopState = await fetchShopState();
+      setState(shopState);
+      void syncSidebarStats();
+    } catch {
+      // Silencioso: o banner de retorno já orienta o usuário.
+    }
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -382,6 +407,43 @@ export default function LojaPage() {
     }
   }
 
+  async function handleBuyPackage(pkg: CoinPackage) {
+    if (checkoutPackage) return;
+
+    setCheckoutPackage(pkg.id);
+    try {
+      const res = await fetch("/api/checkout/mercadopago", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packageId: pkg.id }),
+      });
+
+      const data = (await res.json().catch(() => null)) as {
+        initPoint?: unknown;
+        error?: unknown;
+      } | null;
+
+      if (!res.ok) {
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Não foi possível iniciar o pagamento",
+        );
+      }
+
+      if (typeof data?.initPoint !== "string" || !data.initPoint) {
+        throw new Error("Link de pagamento indisponível");
+      }
+
+      window.location.assign(data.initPoint);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Erro ao iniciar pagamento",
+      );
+      setCheckoutPackage(null);
+    }
+  }
+
   return (
     <>
       {previewThemeClass && (
@@ -500,6 +562,91 @@ export default function LojaPage() {
               )}
             </div>
           </div>
+          <Suspense fallback={null}>
+            <PaymentReturnNotice onRefreshBalance={refreshShopState} />
+          </Suspense>
+
+          <section className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-(--text)">
+                Pacotes de moedas
+              </h2>
+              <p className="mt-1 text-sm text-(--subText)">
+                Recarregue seu saldo com Pix ou cartão via Mercado Pago.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {COIN_PACKAGES.map((pkg) => {
+                const Icon = PACKAGE_ICONS[pkg.icon];
+                const isCheckingOut = checkoutPackage === pkg.id;
+                const isBusy = checkoutPackage !== null;
+
+                return (
+                  <article
+                    key={pkg.id}
+                    className={`flex h-full flex-col justify-between rounded-3xl border p-5 shadow-sm ${pkg.badge ? "border-(--primary)/40 bg-(--primary)/10" : "border-(--subbackground) bg-(--bgcard)"}`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="rounded-2xl bg-(--primary)/10 p-3 text-(--primary)">
+                          <Icon className="h-6 w-6" aria-hidden />
+                        </div>
+                        {pkg.badge && (
+                          <span className="rounded-full bg-(--primary)/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-(--primary)">
+                            {pkg.badge}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-4 text-xl font-bold text-(--text)">
+                        {pkg.name}
+                      </h3>
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-(--text)">
+                        <Coins
+                          className="h-4 w-4 text-amber-500"
+                          aria-hidden
+                        />
+                        <span className="tabular-nums">
+                          {pkg.coins.toLocaleString("pt-BR")} moedas
+                        </span>
+                      </p>
+                      <p className="mt-1 text-sm text-(--subText)">
+                        {formatBrlCents(pkg.priceBrlCents)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleBuyPackage(pkg)}
+                      disabled={isBusy || loading}
+                      className="mt-4 min-h-[44px] w-full rounded-full bg-gradient-to-r from-(--primary) to-(--secondary) px-4 py-3 font-semibold text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isCheckingOut
+                        ? "Redirecionando..."
+                        : `Comprar por ${formatBrlCents(pkg.priceBrlCents)}`}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+            <p className="text-xs leading-5 text-(--subText)">
+              Pagamento processado pelo Mercado Pago. As moedas são creditadas
+              após a confirmação. Ao continuar, você concorda com os{" "}
+              <Link
+                href="/termos"
+                className="font-semibold text-(--primary) underline-offset-2 hover:underline"
+              >
+                Termos de Uso
+              </Link>{" "}
+              e a{" "}
+              <Link
+                href="/privacidade"
+                className="font-semibold text-(--primary) underline-offset-2 hover:underline"
+              >
+                Política de Privacidade
+              </Link>
+              .
+            </p>
+          </section>
+
           <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <article className="flex h-full flex-col justify-between rounded-3xl border border-(--subbackground) bg-(--bgcard) p-5 shadow-sm">
               <div>
