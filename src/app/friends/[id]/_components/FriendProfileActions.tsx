@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ConfirmModal from "@/components/ConfirmModal";
+import { FRIENDS_UPDATED_EVENT } from "@/lib/friends";
 
 export default function FriendProfileActions({
   friendshipId,
@@ -34,6 +35,7 @@ export default function FriendProfileActions({
       }
 
       toast.success(`Você e ${friendName} não são mais amigos.`);
+      window.dispatchEvent(new CustomEvent(FRIENDS_UPDATED_EVENT));
       router.push("/friends");
       router.refresh();
     } catch {

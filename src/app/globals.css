@@ -24,6 +24,21 @@
   --heatmap-protected: #0284c7;
 }
 
+/* Tema padrão aplicável em containers isolados (ex.: perfil do amigo).
+   Repete os tokens consumidos pela vitrine para forçar a paleta clara
+   mesmo quando o visitante está em outro tema. Sem o par
+   [data-theme="default"], o catálogo de 12 temas dos testes permanece
+   inalterado; os tokens de botão não são usados dentro da vitrine. */
+.theme-default {
+  --primary: #008eea;
+  --secondary: #4bb9ff;
+  --background: #f4faff;
+  --subbackground: #d8e6f3;
+  --bgcard: #ffffff;
+  --text: #0f2740;
+  --subText: #4a6782;
+}
+
 [data-theme="dark"] {
   --primary: #0aa2ff;
   --secondary: #4bb9ff;

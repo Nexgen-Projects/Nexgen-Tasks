@@ -103,16 +103,20 @@ export default async function FriendProfilePage({
             />
           </div>
 
-          <ProfileShowcase
-            user={{ name: data.user.name, image: data.user.image }}
-            theme={theme}
-            stats={stats}
-            achievements={data.showcase.achievements}
-            timeZone={timeZone}
-            memberSince={data.user.memberSince}
-            isOwner={false}
-            coinHistoryHref={null}
-          />
+          <div
+            className={`theme-${theme.id} rounded-3xl border border-[var(--subbackground)] bg-[var(--background)] p-3 text-[var(--text)] sm:p-4`}
+          >
+            <ProfileShowcase
+              user={{ name: data.user.name, image: data.user.image }}
+              theme={theme}
+              stats={stats}
+              achievements={data.showcase.achievements}
+              timeZone={timeZone}
+              memberSince={data.user.memberSince}
+              isOwner={false}
+              coinHistoryHref={null}
+            />
+          </div>
         </main>
       </div>
     </>

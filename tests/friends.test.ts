@@ -264,8 +264,8 @@ describe("páginas e navegação de amigos", () => {
 
     assert.match(header, /"\/friends": \{/);
     assert.ok(header.includes("/^\\/friends\\/[^/]+\\/?$/"));
-    assert.doesNotMatch(sidebar, /\/friends/);
-    assert.doesNotMatch(sidebar, /\/amigos/);
+    assert.doesNotMatch(sidebar, /href="\/friends"/);
+    assert.doesNotMatch(sidebar, /href="\/amigos"/);
   });
 });
 
@@ -322,6 +322,67 @@ describe("experiência da tela de amigos", () => {
   });
 });
 
+describe("polimento da experiência de amigos", () => {
+  it("usa type=text na busca e mantém apenas o botão customizado", () => {
+    const client = readSource("src/app/friends/_components/FriendsClient.tsx");
+
+    assert.match(client, /id="friend-search"\s*\n\s*type="text"/);
+    assert.doesNotMatch(client, /type="search"/);
+    assert.match(client, /aria-label="Limpar busca"/);
+  });
+
+  it("dispara friends:updated após mutações na lista e no perfil", () => {
+    const client = readSource("src/app/friends/_components/FriendsClient.tsx");
+    const actions = readSource(
+      "src/app/friends/[id]/_components/FriendProfileActions.tsx",
+    );
+    const rules = readSource("src/lib/friends.ts");
+
+    assert.match(rules, /FRIENDS_UPDATED_EVENT = "friends:updated"/);
+    assert.match(client, /FRIENDS_UPDATED_EVENT/);
+    assert.match(
+      client,
+      /window\.dispatchEvent\(new CustomEvent\(FRIENDS_UPDATED_EVENT\)\)/,
+    );
+    assert.match(
+      actions,
+      /window\.dispatchEvent\(new CustomEvent\(FRIENDS_UPDATED_EVENT\)\)/,
+    );
+  });
+
+  it("expõe resumo leve e atualiza o badge do Perfil na Sidebar", () => {
+    const route = readSource("src/app/api/friends/summary/route.ts");
+    const sidebar = readSource("src/components/Sidebar.tsx");
+
+    assert.match(route, /getUsuarioId\(\)/);
+    assert.match(route, /loadFriendsSummary\(userId\)/);
+    assert.match(route, /status: 401/);
+    assert.match(route, /status: 500/);
+
+    assert.match(sidebar, /fetch\("\/api\/friends\/summary"\)/);
+    assert.match(sidebar, /FRIENDS_UPDATED_EVENT/);
+    assert.match(
+      sidebar,
+      /window\.removeEventListener\(FRIENDS_UPDATED_EVENT, onFriendsUpdated\)/,
+    );
+    assert.match(sidebar, /item\.href === "\/profile"/);
+    assert.match(sidebar, /badge: pendingFriendRequests/);
+    assert.match(sidebar, /items=\{accountNavItemsWithBadge\}/);
+  });
+
+  it("aplica o tema ativo do amigo na vitrine sem min-h-screen", () => {
+    const page = readSource("src/app/friends/[id]/page.tsx");
+    const css = readSource("src/app/globals.css");
+
+    assert.match(page, /className=\{`theme-\$\{theme\.id\}/);
+    assert.doesNotMatch(page, /theme-\$\{theme\.id\}[^`]*min-h-screen/);
+    assert.match(page, /isOwner=\{false\}/);
+    assert.match(css, /\.theme-default\s*\{/);
+    assert.match(css, /--background: #f4faff;/);
+    assert.match(css, /--text: #0f2740;/);
+  });
+});
+
 describe("registro dos testes", () => {
   it("inclui friends.test.ts no npm test e documenta no AGENTS.md", () => {
     const pkg = JSON.parse(readSource("package.json")) as {
@@ -331,5 +392,7 @@ describe("registro dos testes", () => {
 
     assert.match(pkg.scripts.test, /tests\/friends\.test\.ts/);
     assert.match(agents, /### Sistema de Amigos/);
+    assert.match(agents, /\/api\/friends\/summary/);
+    assert.match(agents, /friends:updated/);
   });
 });

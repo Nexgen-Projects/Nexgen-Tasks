@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import NexgenLogo from "./NexgenLogo";
 import GamificationProgress from "./GamificationProgress";
+import { FRIENDS_UPDATED_EVENT } from "@/lib/friends";
 import { useEffect, useState } from "react";
 
 interface SidebarProps {
@@ -129,6 +130,7 @@ function SidebarContent({
 }) {
   const [isAdminRole, setIsAdminRole] = useState(false);
   const [unseenAchievements, setUnseenAchievements] = useState(0);
+  const [pendingFriendRequests, setPendingFriendRequests] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -178,11 +180,43 @@ function SidebarContent({
     };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadFriendRequests() {
+      try {
+        const res = await fetch("/api/friends/summary");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (mounted) setPendingFriendRequests(Number(data.incoming ?? 0));
+      } catch {
+        // ignore
+      }
+    }
+
+    void loadFriendRequests();
+
+    function onFriendsUpdated() {
+      void loadFriendRequests();
+    }
+
+    window.addEventListener(FRIENDS_UPDATED_EVENT, onFriendsUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener(FRIENDS_UPDATED_EVENT, onFriendsUpdated);
+    };
+  }, []);
+
   const gamificationNavItemsWithBadge: NavItem[] = gamificationNavItems.map(
     (item) =>
       item.href === "/conquistas"
         ? { ...item, badge: unseenAchievements }
         : item,
+  );
+  const accountNavItemsWithBadge: NavItem[] = accountNavItems.map((item) =>
+    item.href === "/profile"
+      ? { ...item, badge: pendingFriendRequests }
+      : item,
   );
   return (
     <div className="flex h-full flex-col">
@@ -257,7 +291,7 @@ function SidebarContent({
         />
         <SidebarSection
           label="Conta"
-          items={accountNavItems}
+          items={accountNavItemsWithBadge}
           pathname={pathname}
           mobile={mobile}
           onClose={onClose}
