@@ -23,6 +23,7 @@ import {
   ADMIN_MODE_CHANGE_EVENT,
   isAdminModeCookieEnabled,
 } from "@/lib/admin-mode";
+import { getStoredBaseMode } from "@/lib/theme-client";
 import type { AdminTestToolState } from "@/lib/admin-test-tools";
 
 type ThemeOption = {
@@ -142,7 +143,7 @@ export default function AdminTestTools({
   const [dayType, setDayType] = useState("real");
   const [achievementCode, setAchievementCode] = useState("");
   const [themeId, setThemeId] = useState("");
-  const { resolvedTheme, setTheme } = useTheme();
+  const { setTheme } = useTheme();
 
   useEffect(() => {
     function handleAdminModeChange() {
@@ -246,11 +247,7 @@ export default function AdminTestTools({
         const currentTheme = data.state?.currentTheme;
         if (typeof currentTheme === "string") {
           setTheme(
-            currentTheme === "default"
-              ? resolvedTheme === "dark"
-                ? "dark"
-                : "default"
-              : currentTheme,
+            currentTheme === "default" ? getStoredBaseMode() : currentTheme,
           );
         }
       }

@@ -3,6 +3,7 @@
 import { useTheme } from "next-themes";
 import { Sun, Moon } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { saveBaseMode } from "@/lib/theme-client";
 
 function subscribeToMountState() {
   return () => undefined;
@@ -25,9 +26,15 @@ export default function ThemeSwitch() {
   );
   if (!mounted) return null;
 
+  function handleToggle() {
+    const nextMode = theme === "dark" ? "light" : "dark";
+    saveBaseMode(nextMode);
+    setTheme(nextMode);
+  }
+
   return (
     <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      onClick={handleToggle}
       className="flex items-center gap-2 px-3 py-2 rounded-full transition-all hover:bg-[var(--subbackground)]"
       title="Alternar tema"
     >

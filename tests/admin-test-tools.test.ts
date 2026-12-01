@@ -284,10 +284,10 @@ describe("interface das ferramentas admin", () => {
     const source = readSource("src/components/AdminTestTools.tsx");
 
     assert.match(source, /import \{ useTheme \} from "next-themes"/);
-    assert.match(source, /const \{ resolvedTheme, setTheme \} = useTheme\(\)/);
+    assert.match(source, /const \{ setTheme \} = useTheme\(\)/);
     assert.match(source, /action === "equip-theme"/);
     assert.match(source, /data\.state\?\.currentTheme/);
-    assert.match(source, /resolvedTheme === "dark"/);
+    assert.match(source, /getStoredBaseMode\(\)/);
     assert.match(source, /setTheme\(/);
   });
 

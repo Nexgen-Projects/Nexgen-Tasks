@@ -24,6 +24,7 @@ import { toast, ToastContainer } from "react-toastify";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import { getStoredBaseMode } from "@/lib/theme-client";
 import {
   equipTheme,
   purchaseAdvancedAi,
@@ -152,7 +153,7 @@ async function buyXpMultiplierAction(purchaseUuid: string) {
 
 export default function LojaPage() {
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { setTheme } = useTheme();
   const [state, setState] = useState<UserShopState>({
     coins: 0,
     streakShields: 0,
@@ -290,13 +291,7 @@ export default function LojaPage() {
         ...prev,
         currentTheme: result.currentTheme ?? prev.currentTheme,
       }));
-      setTheme(
-        theme === "default"
-          ? resolvedTheme === "dark"
-            ? "dark"
-            : "default"
-          : theme,
-      );
+      setTheme(theme === "default" ? getStoredBaseMode() : theme);
       const themeName =
         THEME_CATALOG.find((entry) => entry.id === theme)?.name ?? "Padrão";
       toast.success(`Tema ${themeName} equipado`);

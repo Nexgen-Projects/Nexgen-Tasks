@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock, UserIcon } from "lucide-react";
+import { resetCosmeticThemeToBaseMode } from "@/lib/theme-client";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { setTheme } = useTheme();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,6 +17,10 @@ export default function RegisterPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    resetCosmeticThemeToBaseMode(setTheme);
+  }, [setTheme]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

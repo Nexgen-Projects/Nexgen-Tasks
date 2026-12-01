@@ -5,7 +5,10 @@ import path from "node:path";
 import {
   canPreviewTheme,
   getNewlyUnlockedThemes,
+  isCosmeticTheme,
   isThemeUnlocked,
+  normalizeBaseThemeMode,
+  resolveEffectiveTheme,
   THEME_CATALOG,
 } from "../src/lib/themes.ts";
 
@@ -627,5 +630,122 @@ describe("regras de servidor para temas", () => {
     assert.match(shop, /isThemeUnlocked\(theme\.id, state\)/);
     assert.match(shop, /Faltam \{levelsRemaining\}/);
     assert.match(shop, /<Lock /);
+  });
+});
+
+describe("reconciliação de tema e prevenção de vazamento entre contas", () => {
+  it("normaliza o modo base para light ou dark com fallback seguro", () => {
+    assert.equal(normalizeBaseThemeMode("dark"), "dark");
+    assert.equal(normalizeBaseThemeMode("light"), "light");
+    assert.equal(normalizeBaseThemeMode("default"), "light");
+    assert.equal(normalizeBaseThemeMode("eclipse"), "light");
+    assert.equal(normalizeBaseThemeMode(null), "light");
+  });
+
+  it("identifica temas cosméticos corretamente", () => {
+    assert.equal(isCosmeticTheme("eclipse"), true);
+    assert.equal(isCosmeticTheme("paper"), true);
+    assert.equal(isCosmeticTheme("default"), false);
+    assert.equal(isCosmeticTheme("light"), false);
+    assert.equal(isCosmeticTheme("dark"), false);
+    assert.equal(isCosmeticTheme(null), false);
+  });
+
+  it("resolve tema padrão preservando o modo base claro ou escuro", () => {
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "default", level: 15, unlockedThemes: ["eclipse"] },
+        "light",
+      ),
+      "light",
+    );
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "default", level: 1, unlockedThemes: [] },
+        "dark",
+      ),
+      "dark",
+    );
+  });
+
+  it("aplica tema cosmético apenas quando desbloqueado e derruba para modo base se bloqueado ou inválido", () => {
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "eclipse", level: 15, unlockedThemes: [] },
+        "light",
+      ),
+      "eclipse",
+    );
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "eclipse", level: 1, unlockedThemes: [] },
+        "dark",
+      ),
+      "dark",
+    );
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "paper", level: 1, unlockedThemes: ["paper"] },
+        "light",
+      ),
+      "paper",
+    );
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "paper", level: 20, unlockedThemes: [] },
+        "light",
+      ),
+      "light",
+    );
+    assert.equal(
+      resolveEffectiveTheme(
+        { currentTheme: "tema-inexistente", level: 20, unlockedThemes: [] },
+        "dark",
+      ),
+      "dark",
+    );
+  });
+
+  it("GET /api/theme retorna currentTheme, level e unlockedThemes sem cache", () => {
+    const apiTheme = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/theme/route.ts"),
+      "utf8",
+    );
+    assert.match(apiTheme, /currentTheme:\s*true/);
+    assert.match(apiTheme, /level:\s*true/);
+    assert.match(apiTheme, /unlockedThemes:\s*true/);
+    assert.match(apiTheme, /no-store/);
+  });
+
+  it("ThemeSync usa no-store, depende do email da sessão e limpa tema no logout/login/register", () => {
+    const providers = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/Providers.tsx"),
+      "utf8",
+    );
+    const themeSwitch = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/ThemeSwitch.tsx"),
+      "utf8",
+    );
+    const profileClient = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/profile/_components/ProfileClient.tsx"),
+      "utf8",
+    );
+    const loginPage = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/login/page.tsx"),
+      "utf8",
+    );
+    const registerPage = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/register/page.tsx"),
+      "utf8",
+    );
+
+    assert.match(providers, /cache:\s*"no-store"/);
+    assert.match(providers, /session\?\.user\?\.email/);
+    assert.match(providers, /resolveEffectiveTheme/);
+    assert.match(providers, /resetCosmeticThemeToBaseMode/);
+    assert.match(themeSwitch, /saveBaseMode/);
+    assert.match(profileClient, /resetCosmeticThemeToBaseMode/);
+    assert.match(loginPage, /resetCosmeticThemeToBaseMode/);
+    assert.match(registerPage, /resetCosmeticThemeToBaseMode/);
   });
 });

@@ -3,39 +3,50 @@
 import { useEffect, useState, useCallback } from "react";
 import { SessionProvider, useSession } from "next-auth/react";
 import { ThemeProvider, useTheme } from "next-themes";
-import { THEME_CATALOG } from "@/lib/themes";
+import {
+  applyDomTheme,
+  getStoredBaseMode,
+  resetCosmeticThemeToBaseMode,
+} from "@/lib/theme-client";
+import { resolveEffectiveTheme, type ServerThemeState } from "@/lib/themes";
 import SplashScreen from "./SplashScreen";
 
 function ThemeSync({ children }: { children: React.ReactNode }) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { setTheme } = useTheme();
+  const sessionEmail = session?.user?.email ?? null;
 
   useEffect(() => {
+    if (status === "loading") {
+      return;
+    }
+
+    if (!sessionEmail) {
+      resetCosmeticThemeToBaseMode(setTheme);
+      return;
+    }
+
+    let cancelled = false;
+
     void (async () => {
-      if (!session?.user?.email) {
-        return;
-      }
-
       try {
-        const res = await fetch("/api/theme");
-        const data = await res.json();
-        const storedTheme = data.currentTheme;
-        const validTheme = THEME_CATALOG.some(
-          (theme) => theme.id === storedTheme,
-        )
-          ? storedTheme
-          : "default";
+        const res = await fetch("/api/theme", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as ServerThemeState;
+        if (cancelled) return;
 
-        if (validTheme !== "default") {
-          setTheme(validTheme);
-        } else if (storedTheme !== "default") {
-          setTheme("default");
-        }
+        const effectiveTheme = resolveEffectiveTheme(data, getStoredBaseMode());
+        applyDomTheme(effectiveTheme);
+        setTheme(effectiveTheme);
       } catch {
         // ignore theme sync failures
       }
     })();
-  }, [session?.user?.email, setTheme]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status, sessionEmail, setTheme]);
 
   return <>{children}</>;
 }

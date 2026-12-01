@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
+import { useTheme } from "next-themes";
 import { ArrowRight, FileText, Lock, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -14,6 +15,7 @@ import type {
   FeaturedAchievement,
   ProfileShowcaseStats,
 } from "@/lib/profile-showcase";
+import { resetCosmeticThemeToBaseMode } from "@/lib/theme-client";
 import type { ThemeCatalogEntry } from "@/lib/themes";
 
 type ProfileClientProps = {
@@ -41,8 +43,14 @@ export default function ProfileClient({
   const [changingPassword, setChangingPassword] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { setTheme } = useTheme();
 
   const isCredentialsUser = Boolean(user.isCredentials);
+
+  function handleSignOut() {
+    resetCosmeticThemeToBaseMode(setTheme);
+    void signOut({ callbackUrl: "/login" });
+  }
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +88,7 @@ export default function ProfileClient({
     const res = await fetch("/api/user/delete", { method: "DELETE" });
 
     if (res.ok) {
-      signOut({ callbackUrl: "/login" });
+      handleSignOut();
     } else {
       toast.error("Erro ao deletar conta");
       setDeleting(false);
@@ -247,7 +255,7 @@ export default function ProfileClient({
 
         <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md border border-red-500/20">
           <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={handleSignOut}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--text)] transition-all hover:bg-red-500/10"
           >
             <LogOut className="h-4 w-4 text-red-500" aria-hidden />
