@@ -5,6 +5,7 @@ import {
   type PrismaTxClient,
 } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import type {
   AchievementCategory,
   AchievementIcon,
@@ -279,8 +280,9 @@ export function createPrismaAchievementSyncStore(
 ): AchievementSyncStore {
   return {
     withUserLock: async (userId, fn) =>
-      client.$transaction((tx) =>
-        createPrismaTxAchievementSyncStore(tx).withUserLock(userId, fn),
+      client.$transaction(
+        (tx) => createPrismaTxAchievementSyncStore(tx).withUserLock(userId, fn),
+        INTERACTIVE_TRANSACTION_OPTIONS,
       ),
   };
 }

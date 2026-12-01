@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
 import { getNewlyUnlockedThemes, type ThemeCatalogEntry } from "@/lib/themes";
 import {
@@ -210,8 +211,9 @@ export async function applyTaskCompletionReward(
   userId: number,
   taskId?: number,
 ) {
-  const result = await prisma.$transaction((tx) =>
-    applyTaskCompletionRewardInTx(tx, userId, taskId),
+  const result = await prisma.$transaction(
+    (tx) => applyTaskCompletionRewardInTx(tx, userId, taskId),
+    INTERACTIVE_TRANSACTION_OPTIONS,
   );
   return result?.stats ?? null;
 }

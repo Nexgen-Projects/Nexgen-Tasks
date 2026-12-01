@@ -8,6 +8,7 @@ import {
   isValidUuid,
 } from "@/lib/coins";
 import { prisma } from "@/lib/prisma";
+import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
 import { isThemeUnlocked, THEME_CATALOG, findTheme } from "@/lib/themes";
 import { getUsuarioId } from "@/lib/usuario";
 import { cookies } from "next/headers";
@@ -175,7 +176,7 @@ export async function purchaseTheme(themeId: string, purchaseUuid: string) {
         unlockedThemes: updated.unlockedThemes,
         alreadyOwned: false,
       };
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
 
     if (!txResult) {
       return { success: false as const, error: "Usuário não encontrado" };
@@ -350,7 +351,7 @@ export async function purchaseStreakFreeze(purchaseUuid: string) {
       });
 
       return updated;
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
 
     if (!txResult) {
       return { success: false, error: "Usuário não encontrado" };
@@ -491,7 +492,7 @@ export async function purchaseAdvancedAi(purchaseUuid: string) {
       });
 
       return updated;
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
 
     if (!txResult) {
       return { success: false, error: "Usuário não encontrado" };
