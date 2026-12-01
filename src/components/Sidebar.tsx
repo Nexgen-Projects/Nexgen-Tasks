@@ -17,6 +17,7 @@ import {
   StickyNote,
   Trophy,
   ShoppingBag,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import NexgenLogo from "./NexgenLogo";
@@ -262,7 +263,8 @@ function SidebarContent({
                 {user?.email}
               </p>
               {isAdminRole && (
-                <span className="ml-1 rounded-full bg-red-800/70 px-2 py-0.5 text-xs font-semibold text-pink-400">
+                <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-[var(--subbackground)] px-2 py-0.5 text-[10px] font-bold text-[var(--text)]">
+                  <ShieldCheck className="h-3 w-3 text-red-500" aria-hidden />
                   ADMIN
                 </span>
               )}
