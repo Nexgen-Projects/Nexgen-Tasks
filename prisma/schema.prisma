@@ -58,6 +58,7 @@ model Usuario {
   notificationDeliveries NotificationDelivery[]
   friendRequestsSent     Friendship[] @relation("FriendshipRequester")
   friendRequestsReceived Friendship[] @relation("FriendshipAddressee")
+  paymentOrders PaymentOrder[]
 
   @@map("usuario")
 }
@@ -247,6 +248,28 @@ model CoinTransaction {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("coin_transaction")
+}
+
+// Pedido de compra de pacote de moedas com dinheiro real (Mercado Pago).
+// O snapshot de moedas/valor protege o pedido de mudanças futuras no catálogo.
+// updated_at é mantido pelo Prisma (@updatedAt); não há trigger no banco.
+model PaymentOrder {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         Int       @map("user_id")
+  packageId      String    @map("package_id")
+  coinsAmount    Int       @map("coins_amount")
+  amountBrlCents Int       @map("amount_brl_cents")
+  status         String    @default("pending")
+  mpPreferenceId String?   @map("mp_preference_id")
+  mpPaymentId    String?   @unique @map("mp_payment_id")
+  creditedAt     DateTime? @map("credited_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           Usuario   @relation(fields: [userId], references: [id_usuario], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("payment_order")
 }
 
 // ========== SISTEMA DE AMIGOS ==========
