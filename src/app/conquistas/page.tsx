@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import {
   getAchievementsCatalogForUser,
@@ -61,16 +60,9 @@ export default async function ConquistasPage({
 
   return (
     <>
-      <MobileNavigation mobileOnly />
-      <div className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--text)]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 mb-6 gradient-text font-bold hover:underline"
-          >
-            <ArrowLeft className="w-5 h-5" /> Voltar
-          </Link>
-
+      <MobileNavigation />
+      <div className="min-h-screen bg-[var(--background)] text-[var(--text)]">
+        <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
           <header className="rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] p-6 shadow-sm sm:p-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div className="space-y-3">
@@ -124,7 +116,7 @@ export default async function ConquistasPage({
             initialYear={initialYear}
             initialTodayKey={initialTodayKey}
           />
-        </div>
+        </main>
       </div>
     </>
   );

@@ -109,3 +109,55 @@ export function getNewlyUnlockedThemes(
       !alreadyUnlocked.has(theme.id),
   );
 }
+
+export type BaseThemeMode = "light" | "dark";
+
+export type ServerThemeState = {
+  currentTheme?: string | null;
+  level?: number | null;
+  unlockedThemes?: readonly string[] | null;
+};
+
+export function normalizeBaseThemeMode(mode: unknown): BaseThemeMode {
+  return mode === "dark" ? "dark" : "light";
+}
+
+export function isCosmeticTheme(theme: string | null | undefined): boolean {
+  return Boolean(
+    theme && theme !== "default" && theme !== "light" && theme !== "dark",
+  );
+}
+
+/**
+ * Resolve o tema visual efetivo a aplicar no DOM / next-themes.
+ * Se o tema salvo for cosmético e estiver desbloqueado para o usuário atual,
+ * retorna o ID desse tema; caso contrário ("default", inválido ou bloqueado),
+ * retorna o modo base ("light" ou "dark"), evitando vazamento entre contas.
+ */
+export function resolveEffectiveTheme(
+  serverState: ServerThemeState,
+  baseMode: unknown = "light",
+): string {
+  const resolvedBase = normalizeBaseThemeMode(baseMode);
+  const candidate = serverState.currentTheme;
+  if (!candidate || candidate === "default") {
+    return resolvedBase;
+  }
+
+  const entry = findTheme(candidate);
+  if (!entry || entry.id === "default") {
+    return resolvedBase;
+  }
+
+  const level =
+    typeof serverState.level === "number" && Number.isFinite(serverState.level)
+      ? serverState.level
+      : 1;
+  const unlockedThemes = Array.isArray(serverState.unlockedThemes)
+    ? serverState.unlockedThemes
+    : [];
+
+  return isThemeUnlocked(entry.id, { level, unlockedThemes })
+    ? entry.id
+    : resolvedBase;
+}

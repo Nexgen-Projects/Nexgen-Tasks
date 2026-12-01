@@ -162,23 +162,32 @@ describe("navegação mobile e layout iOS", () => {
   });
 
   it("usa a navegação central nas páginas com sidebar existente", () => {
-    for (const route of ["agenda", "backlog", "loja", "profile"]) {
+    for (const route of [
+      "agenda",
+      "backlog",
+      "conquistas",
+      "loja",
+      "profile",
+      "settings",
+    ]) {
       const page = readSource(`src/app/${route}/page.tsx`);
       assert.match(page, /<MobileNavigation \/>/);
+      assert.doesNotMatch(page, /<MobileNavigation mobileOnly \/>/);
       assert.doesNotMatch(page, /Agenda Semanal\s*<\/h1>/);
       assert.doesNotMatch(page, /setShowSidebar/);
+    }
+
+    for (const route of ["conquistas", "settings"]) {
+      const page = readSource(`src/app/${route}/page.tsx`);
+      assert.match(page, /lg:ml-\[290px\]/);
+      assert.doesNotMatch(page, /Voltar/);
     }
 
     const notes = readSource("src/app/notes/_components/NotesPageClient.tsx");
     assert.match(notes, /<MobileNavigation \/>/);
   });
 
-  it("adiciona menu mobile sem introduzir sidebar desktop nas páginas simples", () => {
-    for (const route of ["conquistas", "settings"]) {
-      const page = readSource(`src/app/${route}/page.tsx`);
-      assert.match(page, /<MobileNavigation mobileOnly \/>/);
-    }
-
+  it("preserva a opção mobileOnly nos componentes de navegação", () => {
     const navigation = readSource("src/components/MobileNavigation.tsx");
     assert.match(navigation, /<MobileHeader onOpenSidebar=/);
     assert.match(navigation, /mobileOnly=\{mobileOnly\}/);

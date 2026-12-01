@@ -1,20 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
+import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import NexgenLogo from "@/components/NexgenLogo";
+import { resetCosmeticThemeToBaseMode } from "@/lib/theme-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { setTheme } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    resetCosmeticThemeToBaseMode(setTheme);
+  }, [setTheme]);
 
   async function prepareLegalConsent() {
     if (!acceptedTerms) {

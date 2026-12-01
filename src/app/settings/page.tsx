@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { ToastContainer } from "react-toastify";
-import { ArrowLeft } from "lucide-react";
 import "react-toastify/dist/ReactToastify.css";
 
 import { getNotificationSettings } from "@/app/settings/actions";
@@ -31,41 +29,37 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <MobileNavigation mobileOnly />
-      <div className="min-h-screen px-4 py-8 max-w-2xl mx-auto">
+      <MobileNavigation />
+      <div className="min-h-screen bg-[var(--background)] text-[var(--text)]">
         <ToastContainer position="bottom-left" autoClose={3000} theme="colored" />
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 mb-6 gradient-text font-bold hover:underline"
-        >
-          <ArrowLeft className="w-5 h-5" /> Voltar
-        </Link>
-        <h1 className="text-3xl font-bold gradient-text mb-8">Configurações</h1>
+        <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 lg:ml-[290px] lg:px-8 lg:py-8">
+          <h1 className="text-3xl font-bold gradient-text">Configurações</h1>
 
-        <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-bold text-[var(--text)]">Tema</h3>
-              <p className="text-sm text-[var(--subText)]">
-                Alternar entre claro e escuro
-              </p>
+          <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md space-y-6">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="font-bold text-[var(--text)]">Tema</h3>
+                <p className="text-sm text-[var(--subText)]">
+                  Alternar entre claro e escuro
+                </p>
+              </div>
+              <ThemeSwitch />
             </div>
-            <ThemeSwitch />
+            <PushNotificationSettings
+              initialSettings={notificationSettings}
+              isAdminMode={isAdminMode}
+            />
           </div>
-          <PushNotificationSettings
-            initialSettings={notificationSettings}
-            isAdminMode={isAdminMode}
-          />
-        </div>
-        {isAdminRole && (
-          <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md space-y-4 mt-6">
-            <h3 className="text-lg font-bold text-[var(--text)]">
-              Configurações de Administrador
-            </h3>
-            <AdminModeToggle />
-            <AdminTestTools isAdminMode={isAdminMode} />
-          </div>
-        )}
+          {isAdminRole && (
+            <div className="bg-[var(--bgcard)] rounded-2xl p-6 shadow-md space-y-4">
+              <h3 className="text-lg font-bold text-[var(--text)]">
+                Configurações de Administrador
+              </h3>
+              <AdminModeToggle />
+              <AdminTestTools isAdminMode={isAdminMode} />
+            </div>
+          )}
+        </main>
       </div>
     </>
   );
