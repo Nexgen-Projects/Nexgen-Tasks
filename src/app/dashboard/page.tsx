@@ -79,7 +79,7 @@ export default function DashboardPage() {
                   Agenda de hoje (timeline), Metas semanais e Melhor horário,
                   cada um como um novo card + campo no /api/dashboard/summary.
                 */}
-                <div className="grid gap-6 lg:grid-cols-3">
+                <div className="grid grid-cols-1 min-w-0 gap-6 lg:grid-cols-3">
                   <WeeklyCompletionChart
                     data={summary.data.completedLast7Days}
                     today={summary.data.today}

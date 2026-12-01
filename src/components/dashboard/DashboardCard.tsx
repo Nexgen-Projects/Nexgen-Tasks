@@ -24,7 +24,7 @@ export default function DashboardCard({
   return (
     <section
       aria-label={title}
-      className={`flex flex-col rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] p-5 shadow-sm sm:p-6 ${className}`}
+      className={`flex min-w-0 flex-col rounded-[28px] border border-[var(--subbackground)] bg-[var(--bgcard)] p-5 shadow-sm sm:p-6 ${className}`}
     >
       <header className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -43,7 +43,7 @@ export default function DashboardCard({
           </Link>
         )}
       </header>
-      <div className="flex-1">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </section>
   );
 }

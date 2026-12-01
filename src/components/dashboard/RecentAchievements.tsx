@@ -44,7 +44,7 @@ export default function RecentAchievements({
           {recent.map((achievement) => (
             <li
               key={achievement.code}
-              className="flex items-center gap-3 rounded-2xl bg-[var(--background)] px-3 py-2.5"
+              className="flex min-w-0 items-center gap-3 rounded-2xl bg-[var(--background)] px-3 py-2.5"
             >
               <AchievementIcon icon={achievement.icon} />
               <div className="min-w-0 flex-1">
