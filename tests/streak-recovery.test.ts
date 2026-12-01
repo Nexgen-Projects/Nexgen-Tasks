@@ -191,6 +191,44 @@ describe("toStreakRecoveryOffer", () => {
   });
 });
 
+describe("registro do rompimento da ofensiva", () => {
+  it("o cron preserva o valor perdido com UPDATE condicional", () => {
+    const cron = read("src/app/api/cron/notifications/route.ts");
+    assert.match(
+      cron,
+      /resetStreakCount: async \(userId, lostStreakCount, missedDate\)/,
+    );
+    assert.match(cron, /"previous_streak" = \$\{lostStreakCount\}/);
+    assert.match(cron, /"streak_broken_at" = now\(\)/);
+    assert.match(cron, /NOT EXISTS/);
+    assert.match(cron, /"streak_count" = \$\{lostStreakCount\}/);
+  });
+
+  it("a ferramenta admin registra o rompimento do mesmo jeito", () => {
+    const tools = read("src/lib/admin-test-tools.ts");
+    assert.match(tools, /resetStreakCount: async \(/);
+    assert.match(tools, /"previous_streak" = \$\{lostStreakCount\}/);
+    assert.match(tools, /"streak_broken_at" = now\(\)/);
+  });
+
+  it("a conclusão de tarefa limpa a oferta ao recomeçar a ofensiva", () => {
+    const gamification = read("src/lib/gamification.ts");
+    assert.match(gamification, /previousStreak: null, streakBrokenAt: null/);
+    assert.match(gamification, /isFirstTaskOfDay/);
+  });
+
+  it("grava o dia no fuso do usuário com data UTC (@db.Date)", () => {
+    const gamification = read("src/lib/gamification.ts");
+    assert.match(
+      gamification,
+      /getDateKeyInTimezone\(new Date\(\), usuario\.timezone\)/,
+    );
+    assert.match(gamification, /dateKeyToUtcDate\(todayKey\)/);
+    assert.match(gamification, /dateOnlyKey\(usuario\.lastActiveDay\)/);
+    assert.match(gamification, /"timezone"/);
+  });
+});
+
 describe("migration da restauração de ofensiva", () => {
   const sql = read("prisma/migrations/20261203_add_streak_recovery.sql");
 

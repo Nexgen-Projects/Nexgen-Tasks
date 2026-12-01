@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { INTERACTIVE_TRANSACTION_OPTIONS } from "@/lib/prisma-transaction";
-import { computeTaskCompletionStreakUpdate } from "@/lib/streak-utils";
+import {
+  computeTaskCompletionStreakUpdate,
+  dateKeyToUtcDate,
+  dateOnlyKey,
+  getDateKeyInTimezone,
+} from "@/lib/streak-utils";
 import { getNewlyUnlockedThemes, type ThemeCatalogEntry } from "@/lib/themes";
 import {
   COINS_PER_TASK,
@@ -29,20 +34,6 @@ export type TaskCompletionRewardResult = {
   coinsEarned: number;
   newlyUnlockedThemes: ThemeCatalogEntry[];
 };
-
-function getDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-function dateKeyToDate(dateKey: string) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-
-  return new Date(year, month - 1, day);
-}
 
 export function buildGamificationStats(input: {
   streakCount: number;
@@ -85,6 +76,7 @@ export async function applyTaskCompletionRewardInTx(
       last_active_day: Date | null;
       xp_multiplier_expires_at: Date | null;
       unlocked_themes: string[];
+      timezone: string;
     }>
   >`
     SELECT
@@ -95,7 +87,8 @@ export async function applyTaskCompletionRewardInTx(
       "coins",
       "last_active_day",
       "xp_multiplier_expires_at",
-      "unlocked_themes"
+      "unlocked_themes",
+      "timezone"
     FROM "usuario"
     WHERE "id_usuario" = ${userId}
     FOR UPDATE
@@ -113,12 +106,15 @@ export async function applyTaskCompletionRewardInTx(
     lastActiveDay: locked.last_active_day,
     xpMultiplierExpiresAt: locked.xp_multiplier_expires_at,
     unlockedThemes: locked.unlocked_themes,
+    timezone: locked.timezone,
   };
 
-  const todayKey = getDateKey(new Date());
-  const todayDate = dateKeyToDate(todayKey);
+  // "Hoje" no fuso do usuário: sem isso, quem conclui tarefa à noite (BRT)
+  // gravaria o dia seguinte em UTC e a oferta de restauração ficaria atrasada.
+  const todayKey = getDateKeyInTimezone(new Date(), usuario.timezone);
+  const todayDate = dateKeyToUtcDate(todayKey);
   const lastActiveDayKey = usuario.lastActiveDay
-    ? getDateKey(usuario.lastActiveDay)
+    ? dateOnlyKey(usuario.lastActiveDay)
     : null;
 
   const { isFirstTaskOfDay, nextStreakCount, nextLongestStreak } =
@@ -149,6 +145,10 @@ export async function applyTaskCompletionRewardInTx(
       xpPoints: nextXpPoints,
       level: nextLevel,
       lastActiveDay: todayDate,
+      // A ofensiva recomeçou: o rompimento anterior deixa de ser restaurável.
+      ...(isFirstTaskOfDay
+        ? { previousStreak: null, streakBrokenAt: null }
+        : {}),
     },
     select: {
       streakCount: true,

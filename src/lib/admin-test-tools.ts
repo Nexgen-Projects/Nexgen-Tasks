@@ -608,12 +608,28 @@ async function runProtectionForUser(userId: number) {
           data: { longestStreak },
         });
       },
-      resetStreakCount: async (candidateUserId) => {
+      resetStreakCount: async (
+        candidateUserId,
+        lostStreakCount,
+        missedDate,
+      ) => {
         assertUser(candidateUserId);
-        await tx.usuario.update({
-          where: { id_usuario: userId },
-          data: { streakCount: 0 },
-        });
+        const missedDayKey = missedDate.toISOString().slice(0, 10);
+        await tx.$executeRaw`
+          UPDATE "usuario"
+          SET
+            "streak_count" = 0,
+            "previous_streak" = ${lostStreakCount},
+            "streak_broken_at" = now()
+          WHERE "id_usuario" = ${userId}
+            AND "streak_count" = ${lostStreakCount}
+            AND NOT EXISTS (
+              SELECT 1
+              FROM "streak_history"
+              WHERE "id_usuario" = ${userId}
+                AND "activity_date" = ${missedDayKey}::date
+            )
+        `;
       },
       syncAchievementsForUser: async (candidateUserId) => {
         assertUser(candidateUserId);
