@@ -149,11 +149,44 @@ export default function TermosPage() {
           7. Compras e pagamentos
         </h2>
         <p className="text-[var(--subText)]">
-          Nesta versão, as moedas internas são obtidas por atividades no
-          aplicativo. Caso o {LEGAL_SERVICE_NAME} passe a oferecer compras com
-          dinheiro real, as condições, preços, formas de pagamento e regras de
-          reembolso serão informados antes da contratação, em documento próprio,
-          respeitando o Código de Defesa do Consumidor e a legislação aplicável.
+          Além das moedas obtidas por atividades no aplicativo, o{" "}
+          {LEGAL_SERVICE_NAME} pode oferecer pacotes de moedas internas pagos
+          com dinheiro real. Nesses casos:
+        </p>
+        <ul className="list-disc space-y-2 pl-5 text-[var(--subText)]">
+          <li>
+            os pacotes, a quantidade de moedas e o preço em reais (BRL) são
+            exibidos na Loja antes da contratação;
+          </li>
+          <li>
+            o pagamento é processado pelo Mercado Pago, por Pix ou cartão, à
+            vista (1x);
+          </li>
+          <li>
+            as moedas só são creditadas após a confirmação de pagamento
+            aprovado; pagamentos pendentes, recusados, cancelados ou estornados
+            não geram crédito;
+          </li>
+          <li>
+            o crédito fica registrado no histórico de moedas da sua conta;
+          </li>
+          <li>
+            as moedas compradas continuam sendo virtuais, não resgatáveis em
+            dinheiro e não transferíveis, conforme a seção 6.
+          </li>
+        </ul>
+        <p className="text-[var(--subText)]">
+          <strong className="text-[var(--text)]">Reembolsos:</strong> você pode
+          solicitar o reembolso nos termos do Código de Defesa do Consumidor,
+          inclusive o direito de arrependimento no prazo legal para compras
+          fora do estabelecimento comercial. Pedidos já creditados podem ser
+          analisados caso a caso, considerando o uso das moedas e as regras do
+          Mercado Pago.
+        </p>
+        <p className="text-[var(--subText)]">
+          Estornos, contestações de pagamento (chargeback) ou indícios de fraude
+          podem reverter o crédito e suspender a conta até a revisão. Dúvidas
+          sobre cobranças podem ser enviadas para o contato da seção 14.
         </p>
       </section>
 
@@ -193,7 +226,9 @@ export default function TermosPage() {
           Termos, uso fraudulento, risco à segurança ou determinação legal. Você
           pode encerrar sua conta a qualquer momento pela opção de exclusão
           disponível em seu perfil. O encerramento não gera direito a
-          indenização, reembolso de moedas virtuais ou restituição de progresso.
+          indenização ou restituição de progresso, sem prejuízo dos direitos
+          previstos no Código de Defesa do Consumidor, inclusive quanto a
+          pacotes de moedas adquiridos com dinheiro real.
         </p>
       </section>
 

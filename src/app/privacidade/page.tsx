@@ -51,6 +51,11 @@ export default function PrivacidadePage() {
             transações.
           </li>
           <li>
+            <strong className="text-[var(--text)]">Dados de pagamento:</strong>{" "}
+            identificador do pedido, pacote, valor, status e identificador do
+            pagamento. Não armazenamos dados de cartão.
+          </li>
+          <li>
             <strong className="text-[var(--text)]">Dados técnicos:</strong>{" "}
             informações de inscrição em notificações push e registros de acesso
             necessários à segurança.
@@ -117,6 +122,10 @@ export default function PrivacidadePage() {
             <strong className="text-[var(--text)]">Serviços de push:</strong>{" "}
             para entregar notificações quando você as habilita.
           </li>
+          <li>
+            <strong className="text-[var(--text)]">Mercado Pago:</strong> para
+            processar pagamentos de pacotes de moedas com dinheiro real.
+          </li>
         </ul>
         <p className="text-[var(--subText)]">
           Esses operadores tratam dados conforme suas próprias políticas e
@@ -127,7 +136,34 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          6. Cookies e sessão
+          6. Pagamentos
+        </h2>
+        <p className="text-[var(--subText)]">
+          Quando você compra um pacote de moedas com dinheiro real, o pagamento
+          é processado pelo Mercado Pago. Para viabilizar a cobrança,
+          compartilhamos com o Mercado Pago nome, e-mail, identificador do
+          pedido, descrição e valor do pacote, além do status do pagamento.
+        </p>
+        <p className="text-[var(--subText)]">
+          <strong className="text-[var(--text)]">
+            Não armazenamos números de cartão, códigos de segurança (CVV) ou
+            dados bancários:
+          </strong>{" "}
+          essas informações são tratadas diretamente pelo Mercado Pago. Em
+          nossos servidores guardamos o identificador do pedido, o identificador
+          do pagamento, o pacote, o valor, o status e a data do crédito, para
+          auditoria, prevenção a fraude, atendimento e cumprimento de
+          obrigações legais e fiscais.
+        </p>
+        <p className="text-[var(--subText)]">
+          A base legal é a execução do contrato (art. 7º, V, da LGPD) e o
+          cumprimento de obrigação legal (art. 7º, II).
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-[var(--text)]">
+          7. Cookies e sessão
         </h2>
         <p className="text-[var(--subText)]">
           Usamos cookies estritamente necessários para manter sua sessão
@@ -139,7 +175,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          7. Armazenamento e segurança
+          8. Armazenamento e segurança
         </h2>
         <p className="text-[var(--subText)]">
           Os dados são armazenados em servidores PostgreSQL e transmitidos por
@@ -153,7 +189,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          8. Retenção dos dados
+          9. Retenção dos dados
         </h2>
         <p className="text-[var(--subText)]">
           Mantemos os dados enquanto sua conta existir e pelo período necessário
@@ -165,7 +201,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          9. Direitos do titular
+          10. Direitos do titular
         </h2>
         <p className="text-[var(--subText)]">
           Nos termos da LGPD, você pode solicitar:
@@ -194,7 +230,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          10. Exclusão de conta
+          11. Exclusão de conta
         </h2>
         <p className="text-[var(--subText)]">
           Você pode excluir sua conta a qualquer momento na página{" "}
@@ -213,7 +249,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          11. Transferência internacional
+          12. Transferência internacional
         </h2>
         <p className="text-[var(--subText)]">
           Alguns provedores podem processar dados fora do Brasil. Nesses casos,
@@ -225,7 +261,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          12. Menores de idade
+          13. Menores de idade
         </h2>
         <p className="text-[var(--subText)]">
           O serviço não é direcionado a menores de 18 anos sem o consentimento e
@@ -236,7 +272,7 @@ export default function PrivacidadePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text)]">
-          13. Alterações desta política
+          14. Alterações desta política
         </h2>
         <p className="text-[var(--subText)]">
           Podemos atualizar esta Política para refletir mudanças no tratamento de
@@ -247,7 +283,7 @@ export default function PrivacidadePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-[var(--text)]">14. Contato</h2>
+        <h2 className="text-lg font-bold text-[var(--text)]">15. Contato</h2>
         <p className="text-[var(--subText)]">
           Para dúvidas, solicitações ou exercício de direitos relacionados a
           dados pessoais, fale com o encarregado de dados pelo e-mail{" "}
