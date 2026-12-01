@@ -124,6 +124,24 @@ export default function LoginPage() {
             Criar conta
           </Link>
         </p>
+
+        <p className="text-center text-xs leading-relaxed text-[var(--subText)]">
+          Ao continuar, você declara ter lido e concorda com os{" "}
+          <Link
+            href="/termos"
+            className="font-semibold text-[var(--primary)] underline-offset-2 hover:underline"
+          >
+            Termos de Uso
+          </Link>{" "}
+          e a{" "}
+          <Link
+            href="/privacidade"
+            className="font-semibold text-[var(--primary)] underline-offset-2 hover:underline"
+          >
+            Política de Privacidade
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );
