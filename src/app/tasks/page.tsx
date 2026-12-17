@@ -21,7 +21,8 @@ import {
 import {
   Plus,
   Filter,
-  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   Trash2,
   CalendarX2,
   AlertTriangle,
@@ -44,9 +45,14 @@ import {
   notifyUnlockedAchievements,
   notifyUnlockedThemes,
 } from "@/lib/achievement-celebration";
-
-type FilterType = "priority" | "date" | "title" | null;
-type SortDir = "asc" | "desc";
+import {
+  applyManualPendingOrder,
+  DEFAULT_TASK_FILTER_TYPE,
+  DEFAULT_TASK_SORT_DIR,
+  filterAndSortTodos,
+  type TaskFilterType as FilterType,
+  type TaskSortDir as SortDir,
+} from "@/lib/task-filters";
 
 /** Filtro aplicável via URL: /tasks?filtro=atrasadas */
 const OVERDUE_FILTER = "atrasadas";
@@ -107,8 +113,10 @@ function TasksPageContent() {
   const deleteCompletedLockRef = useRef(false);
   const mutationLocksRef = useRef(new Set<string>());
   const [showFilterMenu, setShowFilterMenu] = useState(false);
-  const [filterType, setFilterType] = useState<FilterType>(null);
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [filterType, setFilterType] = useState<FilterType>(
+    DEFAULT_TASK_FILTER_TYPE,
+  );
+  const [sortDir, setSortDir] = useState<SortDir>(DEFAULT_TASK_SORT_DIR);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -141,58 +149,19 @@ function TasksPageContent() {
 
   // Apply filters and sorting
   useEffect(() => {
-    let result = [...allTodos];
-
-    // Search
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(
-        (t) =>
-          t.title.toLowerCase().includes(term) ||
-          (t.description && t.description.toLowerCase().includes(term)),
-      );
-    }
-
-    // Calendar date filter
-    if (selectedDate) {
-      result = result.filter((t) => t.dueDate === selectedDate);
-    }
-
-    // Overdue filter (/tasks?filtro=atrasadas): pending tasks past due date
-    if (overdueOnly) {
-      const todayKey = getLocalDateKey(new Date());
-      result = result.filter(
-        (t) => !t.completed && !!t.dueDate && t.dueDate < todayKey,
-      );
-    }
-
-    // Separate pending and completed
-    const pending = result.filter((t) => !t.completed);
-    const completed = result.filter((t) => t.completed);
-
-    // Sort pending
-    if (filterType) {
-      pending.sort((a, b) => {
-        let cmp = 0;
-        if (filterType === "priority") {
-          const order = { Urgente: 0, Alta: 1, Normal: 2, Baixa: 3 };
-          cmp =
-            (order[a.priority as keyof typeof order] ?? 2) -
-            (order[b.priority as keyof typeof order] ?? 2);
-        } else if (filterType === "date") {
-          const da = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
-          const db = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
-          cmp = da - db;
-        } else if (filterType === "title") {
-          cmp = a.title.localeCompare(b.title);
-        }
-        return sortDir === "desc" ? -cmp : cmp;
-      });
-    }
+    const { combined } = filterAndSortTodos({
+      todos: allTodos,
+      searchTerm,
+      selectedDate,
+      overdueOnly,
+      todayKey: getLocalDateKey(new Date()),
+      filterType,
+      sortDir,
+    });
 
     // This page keeps the filtered list in state for optimistic drag updates.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFilteredTodos([...pending, ...completed]);
+    setFilteredTodos(combined);
   }, [allTodos, searchTerm, filterType, sortDir, selectedDate, overdueOnly]);
 
   async function handleAddTask(task: {
@@ -424,17 +393,23 @@ function TasksPageContent() {
     const oldIndex = pending.findIndex((t) => t.id === active.id);
     const newIndex = pending.findIndex((t) => t.id === over.id);
 
-    if (oldIndex === -1 || newIndex === -1) return;
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
 
     const reordered = arrayMove(pending, oldIndex, newIndex);
+    const { nextAllTodos, orderedIds } = applyManualPendingOrder(
+      allTodos,
+      reordered,
+    );
+
+    setFilterType(null);
     setFilteredTodos([...reordered, ...completed]);
-    setAllTodos([...reordered, ...completed]);
+    setAllTodos(nextAllTodos);
 
     // Persist order
     fetch("/api/todos/reorder", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderedIds: reordered.map((t) => t.id) }),
+      body: JSON.stringify({ orderedIds }),
     });
   }
 
@@ -460,6 +435,8 @@ function TasksPageContent() {
   const pendingTodos = filteredTodos.filter((t) => !t.completed);
   const completedTodos = filteredTodos.filter((t) => t.completed);
 
+  const SortDirectionIcon = sortDir === "desc" ? ArrowDown : ArrowUp;
+
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <ToastContainer position="bottom-left" autoClose={3000} theme="colored" />
@@ -474,39 +451,47 @@ function TasksPageContent() {
       >
         {/* Calendar + Search row */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 mb-6">
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             <AiRecommendationCard enabled={status === "authenticated"} />
 
             {/* Search + Filters bar */}
-            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center min-w-0">
               <InputSearch onSearch={setSearchTerm} />
 
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
                 {/* Filter dropdown */}
                 <div className="relative">
                   <button
                     onClick={() => setShowFilterMenu(!showFilterMenu)}
                     className="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--subbackground)]
-                  text-[var(--text)] text-sm font-semibold hover:ring-2 hover:ring-[var(--primary)] transition"
+                  text-[var(--text)] text-sm font-semibold hover:ring-2 hover:ring-[var(--primary)] transition whitespace-nowrap"
                   >
-                    <Filter className="w-4 h-4" />
+                    <Filter className="w-4 h-4 shrink-0" aria-hidden />
                     Filtrar
                   </button>
                   {showFilterMenu && (
-                    <div className="absolute top-full mt-1 right-0 bg-[var(--bgcard)] rounded-xl shadow-xl border border-[var(--subbackground)] z-20 w-40 py-1">
+                    <div className="absolute top-full mt-1 left-0 sm:left-auto sm:right-0 bg-[var(--bgcard)] rounded-xl shadow-xl border border-[var(--subbackground)] z-20 w-44 py-1">
                       {(["priority", "date", "title"] as FilterType[]).map(
                         (type) => (
                           <button
                             key={type}
                             onClick={() => handleFilter(type)}
-                            className={`w-full text-left px-4 py-2 text-sm hover:bg-[var(--subbackground)] transition
+                            className={`flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:bg-[var(--subbackground)] transition
                         ${filterType === type ? "font-bold text-[var(--primary)]" : "text-[var(--text)]"}`}
                           >
-                            {type === "priority"
-                              ? "Prioridade"
-                              : type === "date"
-                                ? "Data"
-                                : "Título"}
+                            <span>
+                              {type === "priority"
+                                ? "Prioridade"
+                                : type === "date"
+                                  ? "Data"
+                                  : "Título"}
+                            </span>
+                            {filterType === type && (
+                              <SortDirectionIcon
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden
+                              />
+                            )}
                           </button>
                         ),
                       )}
@@ -521,15 +506,15 @@ function TasksPageContent() {
                       setFilterType(null);
                     }}
                     aria-label="Remover filtro de ordenação"
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--primary)] text-white text-xs font-bold"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--primary)] text-white text-xs font-bold whitespace-nowrap"
                   >
                     {filterType === "priority"
                       ? "Prioridade"
                       : filterType === "date"
                         ? "Data"
                         : "Título"}
-                    <ArrowUpDown className="w-3 h-3" aria-hidden />
-                    <X className="w-3 h-3" aria-hidden />
+                    <SortDirectionIcon className="w-3 h-3 shrink-0" aria-hidden />
+                    <X className="w-3 h-3 shrink-0" aria-hidden />
                   </button>
                 )}
 
@@ -537,11 +522,11 @@ function TasksPageContent() {
                   <button
                     onClick={clearOverdueFilter}
                     aria-label="Remover filtro de tarefas atrasadas"
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-500 text-white text-xs font-bold"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-500 text-white text-xs font-bold whitespace-nowrap"
                   >
-                    <AlertTriangle className="w-3 h-3" aria-hidden />
+                    <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />
                     Atrasadas
-                    <X className="w-3 h-3" aria-hidden />
+                    <X className="w-3 h-3 shrink-0" aria-hidden />
                   </button>
                 )}
               </div>
